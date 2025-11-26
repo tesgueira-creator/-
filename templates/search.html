@@ -1,0 +1,1004 @@
+{% extends "base.html" %} {% block title %}Search - XENODATA{% endblock %} {%
+block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h2><i class="bi bi-search"></i> Advanced Search</h2>
+  <div class="btn-group">
+    <button class="btn btn-outline-primary" id="toggleFilters">
+      <i class="bi bi-funnel"></i> Filters
+    </button>
+    <button
+      class="btn btn-outline-primary"
+      data-bs-toggle="modal"
+      data-bs-target="#savedSearchesModal"
+    >
+      <i class="bi bi-bookmark"></i> Saved Searches
+    </button>
+  </div>
+</div>
+
+<!-- Search Bar -->
+<div class="card mb-4">
+  <div class="card-body">
+    <div class="search-container">
+      <div class="input-group input-group-lg">
+        <span class="input-group-text bg-transparent border-end-0">
+          <i class="bi bi-search text-primary"></i>
+        </span>
+        <input
+          type="text"
+          class="form-control border-start-0"
+          id="searchInput"
+          placeholder="Search articles, reports, and more..."
+          autocomplete="off"
+        />
+        <button class="btn btn-primary px-4" id="searchBtn">
+          <i class="bi bi-search me-2"></i>Search
+        </button>
+      </div>
+
+      <!-- Autocomplete Suggestions -->
+      <div class="autocomplete-dropdown" id="autocompleteDropdown">
+        <div class="autocomplete-list" id="autocompleteList"></div>
+      </div>
+    </div>
+
+    <!-- Search Tips -->
+    <div class="mt-3 text-muted small">
+      <i class="bi bi-lightbulb me-1"></i>
+      <strong>Search Tips:</strong>
+      Use quotes for exact phrases: <code>"UFO sighting"</code> | Exclude words:
+      <code>-hoax</code> | Boolean: <code>alien OR extraterrestrial</code>
+    </div>
+  </div>
+</div>
+
+<!-- Filters Panel (Collapsible) -->
+<div class="card mb-4 collapse" id="filtersPanel">
+  <div class="card-header">
+    <h5 class="mb-0"><i class="bi bi-funnel me-2"></i>Search Filters</h5>
+  </div>
+  <div class="card-body">
+    <div class="row g-3">
+      <!-- Source Filter -->
+      <div class="col-md-4">
+        <label class="form-label">Source</label>
+        <select class="form-select" id="sourceFilter">
+          <option value="">All Sources</option>
+        </select>
+      </div>
+
+      <!-- Date Range -->
+      <div class="col-md-4">
+        <label class="form-label">Date From</label>
+        <input type="date" class="form-control" id="dateFrom" />
+      </div>
+      <div class="col-md-4">
+        <label class="form-label">Date To</label>
+        <input type="date" class="form-control" id="dateTo" />
+      </div>
+
+      <!-- Sort Options -->
+      <div class="col-md-4">
+        <label class="form-label">Sort By</label>
+        <select class="form-select" id="sortBy">
+          <option value="relevance">Relevance</option>
+          <option value="date_desc">Date (Newest)</option>
+          <option value="date_asc">Date (Oldest)</option>
+          <option value="title">Title</option>
+        </select>
+      </div>
+
+      <!-- Results Per Page -->
+      <div class="col-md-4">
+        <label class="form-label">Results Per Page</label>
+        <select class="form-select" id="perPage">
+          <option value="10">10</option>
+          <option value="20" selected>20</option>
+          <option value="50">50</option>
+          <option value="100">100</option>
+        </select>
+      </div>
+
+      <div class="col-md-4 d-flex align-items-end">
+        <button class="btn btn-outline-secondary me-2" id="clearFilters">
+          <i class="bi bi-x-circle"></i> Clear
+        </button>
+        <button class="btn btn-primary" id="applyFilters">
+          <i class="bi bi-check-circle"></i> Apply
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Search Results -->
+<div class="row">
+  <!-- Facets Sidebar -->
+  <div class="col-md-3">
+    <div class="card sticky-top" style="top: 20px">
+      <div class="card-header">
+        <h6 class="mb-0"><i class="bi bi-diagram-3 me-2"></i>Facets</h6>
+      </div>
+      <div class="card-body" id="facetsContainer">
+        <div class="text-center text-muted py-3">
+          <i class="bi bi-search"></i>
+          <p class="mb-0 mt-2 small">Search to see facets</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Results Area -->
+  <div class="col-md-9">
+    <!-- Results Header -->
+    <div
+      class="d-flex justify-content-between align-items-center mb-3"
+      id="resultsHeader"
+      style="display: none !important"
+    >
+      <div>
+        <span id="resultsCount">0</span> results
+        <span class="text-muted ms-2" id="searchTime"></span>
+      </div>
+      <button
+        class="btn btn-sm btn-outline-primary"
+        id="saveSearchBtn"
+        style="display: none"
+      >
+        <i class="bi bi-bookmark-plus"></i> Save Search
+      </button>
+    </div>
+
+    <!-- Results List -->
+    <div id="searchResults">
+      <div class="text-center py-5">
+        <i class="bi bi-search display-1 text-muted mb-3"></i>
+        <h4 class="text-muted">Enter a search query</h4>
+        <p class="text-muted">
+          Use the search box above to find articles and reports
+        </p>
+      </div>
+    </div>
+
+    <!-- Pagination -->
+    <nav id="pagination" class="mt-4" style="display: none">
+      <ul class="pagination justify-content-center"></ul>
+    </nav>
+  </div>
+</div>
+
+<!-- Saved Searches Modal -->
+<div class="modal fade" id="savedSearchesModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">
+          <i class="bi bi-bookmark me-2"></i>Saved Searches
+        </h5>
+        <button
+          type="button"
+          class="btn-close"
+          data-bs-dismiss="modal"
+        ></button>
+      </div>
+      <div class="modal-body" id="savedSearchesList">
+        <div class="text-center py-3">
+          <i class="bi bi-bookmark display-4 text-muted"></i>
+          <p class="text-muted mt-2">No saved searches yet</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Save Search Modal -->
+<div class="modal fade" id="saveSearchModal" tabindex="-1">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Save Search</h5>
+        <button
+          type="button"
+          class="btn-close"
+          data-bs-dismiss="modal"
+        ></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label">Search Name</label>
+          <input
+            type="text"
+            class="form-control"
+            id="saveSearchName"
+            placeholder="My UFO Search"
+          />
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+          Cancel
+        </button>
+        <button type="button" class="btn btn-primary" id="confirmSaveSearch">
+          Save
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  .search-container {
+    position: relative;
+  }
+
+  .autocomplete-dropdown {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: 1000;
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 0 0 12px 12px;
+    box-shadow: var(--shadow-lg);
+    display: none;
+  }
+
+  .autocomplete-dropdown.show {
+    display: block;
+  }
+
+  .autocomplete-list .autocomplete-item {
+    padding: 12px 16px;
+    cursor: pointer;
+    border-bottom: 1px solid var(--border-color);
+    transition: background 0.2s;
+  }
+
+  .autocomplete-list .autocomplete-item:last-child {
+    border-bottom: none;
+  }
+
+  .autocomplete-list .autocomplete-item:hover {
+    background: rgba(99, 102, 241, 0.1);
+  }
+
+  .autocomplete-list .autocomplete-item i {
+    color: var(--primary-color);
+    margin-right: 10px;
+  }
+
+  .search-result-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 16px;
+    transition: all 0.3s ease;
+  }
+
+  .search-result-card:hover {
+    transform: translateX(4px);
+    border-color: var(--primary-color);
+    box-shadow: 0 4px 20px rgba(99, 102, 241, 0.2);
+  }
+
+  .search-result-card .result-title {
+    color: var(--text-primary);
+    font-size: 1.1rem;
+    font-weight: 600;
+    margin-bottom: 8px;
+  }
+
+  .search-result-card .result-title a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .search-result-card .result-title a:hover {
+    color: var(--primary-color);
+  }
+
+  .search-result-card .result-snippet {
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+    line-height: 1.6;
+    margin-bottom: 12px;
+  }
+
+  .search-result-card .result-snippet mark {
+    background: rgba(99, 102, 241, 0.3);
+    color: var(--text-primary);
+    padding: 2px 4px;
+    border-radius: 4px;
+  }
+
+  .search-result-card .result-meta {
+    display: flex;
+    gap: 16px;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+  }
+
+  .search-result-card .result-meta span i {
+    margin-right: 4px;
+  }
+
+  .search-result-card .result-score {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+  }
+
+  .relevance-badge {
+    display: inline-block;
+    padding: 4px 8px;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+
+  .relevance-high {
+    background: rgba(34, 197, 94, 0.2);
+    color: #22c55e;
+  }
+
+  .relevance-medium {
+    background: rgba(245, 158, 11, 0.2);
+    color: #f59e0b;
+  }
+
+  .relevance-low {
+    background: rgba(148, 163, 184, 0.2);
+    color: #94a3b8;
+  }
+
+  .facet-group {
+    margin-bottom: 20px;
+  }
+
+  .facet-group h6 {
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-secondary);
+    margin-bottom: 12px;
+  }
+
+  .facet-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 0;
+    cursor: pointer;
+    transition: color 0.2s;
+  }
+
+  .facet-item:hover {
+    color: var(--primary-color);
+  }
+
+  .facet-item .facet-count {
+    background: rgba(99, 102, 241, 0.1);
+    padding: 2px 8px;
+    border-radius: 12px;
+    font-size: 0.75rem;
+  }
+
+  .saved-search-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px;
+    border-bottom: 1px solid var(--border-color);
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+
+  .saved-search-item:hover {
+    background: rgba(99, 102, 241, 0.1);
+  }
+
+  .saved-search-item:last-child {
+    border-bottom: none;
+  }
+
+  .no-results {
+    text-align: center;
+    padding: 60px 20px;
+  }
+
+  .no-results i {
+    font-size: 4rem;
+    color: var(--text-secondary);
+    margin-bottom: 20px;
+  }
+
+  .loading-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(15, 23, 42, 0.8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    border-radius: 12px;
+  }
+
+  .loading-overlay .spinner-border {
+    width: 3rem;
+    height: 3rem;
+    border-width: 0.25rem;
+  }
+</style>
+
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    const searchInput = document.getElementById("searchInput");
+    const searchBtn = document.getElementById("searchBtn");
+    const autocompleteDropdown = document.getElementById(
+      "autocompleteDropdown"
+    );
+    const autocompleteList = document.getElementById("autocompleteList");
+    const searchResults = document.getElementById("searchResults");
+    const resultsHeader = document.getElementById("resultsHeader");
+    const resultsCount = document.getElementById("resultsCount");
+    const searchTime = document.getElementById("searchTime");
+    const pagination = document.getElementById("pagination");
+    const facetsContainer = document.getElementById("facetsContainer");
+    const toggleFilters = document.getElementById("toggleFilters");
+    const filtersPanel = document.getElementById("filtersPanel");
+    const sourceFilter = document.getElementById("sourceFilter");
+    const saveSearchBtn = document.getElementById("saveSearchBtn");
+
+    let currentQuery = "";
+    let currentPage = 1;
+    let autocompleteTimer = null;
+
+    // Toggle filters panel
+    toggleFilters.addEventListener("click", function () {
+      const bsCollapse = new bootstrap.Collapse(filtersPanel, { toggle: true });
+    });
+
+    // Load facets/sources
+    loadFacets();
+    loadSavedSearches();
+
+    // Search input handling
+    searchInput.addEventListener("input", function () {
+      clearTimeout(autocompleteTimer);
+      const query = this.value.trim();
+
+      if (query.length >= 2) {
+        autocompleteTimer = setTimeout(() => fetchAutocomplete(query), 200);
+      } else {
+        hideAutocomplete();
+      }
+    });
+
+    searchInput.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") {
+        hideAutocomplete();
+        performSearch();
+      } else if (e.key === "Escape") {
+        hideAutocomplete();
+      }
+    });
+
+    // Close autocomplete when clicking outside
+    document.addEventListener("click", function (e) {
+      if (
+        !searchInput.contains(e.target) &&
+        !autocompleteDropdown.contains(e.target)
+      ) {
+        hideAutocomplete();
+      }
+    });
+
+    searchBtn.addEventListener("click", performSearch);
+
+    // Apply filters
+    document
+      .getElementById("applyFilters")
+      .addEventListener("click", performSearch);
+
+    // Clear filters
+    document
+      .getElementById("clearFilters")
+      .addEventListener("click", function () {
+        sourceFilter.value = "";
+        document.getElementById("dateFrom").value = "";
+        document.getElementById("dateTo").value = "";
+        document.getElementById("sortBy").value = "relevance";
+        document.getElementById("perPage").value = "20";
+      });
+
+    // Save search
+    saveSearchBtn.addEventListener("click", function () {
+      const modal = new bootstrap.Modal(
+        document.getElementById("saveSearchModal")
+      );
+      modal.show();
+    });
+
+    document
+      .getElementById("confirmSaveSearch")
+      .addEventListener("click", async function () {
+        const name = document.getElementById("saveSearchName").value.trim();
+        if (!name) return;
+
+        try {
+          const response = await fetch("/api/v1/search/saved", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-API-Key": "xenodata-web",
+            },
+            body: JSON.stringify({
+              name: name,
+              query: currentQuery,
+            }),
+          });
+
+          if (response.ok) {
+            showToast("Search saved successfully", "success");
+            bootstrap.Modal.getInstance(
+              document.getElementById("saveSearchModal")
+            ).hide();
+            document.getElementById("saveSearchName").value = "";
+            loadSavedSearches();
+          }
+        } catch (error) {
+          showToast("Failed to save search", "danger");
+        }
+      });
+
+    async function fetchAutocomplete(query) {
+      try {
+        const response = await fetch(
+          `/api/v1/search/autocomplete?q=${encodeURIComponent(query)}`,
+          {
+            headers: { "X-API-Key": "xenodata-web" },
+          }
+        );
+        const data = await response.json();
+
+        if (data.suggestions && data.suggestions.length > 0) {
+          showAutocomplete(data.suggestions);
+        } else {
+          hideAutocomplete();
+        }
+      } catch (error) {
+        hideAutocomplete();
+      }
+    }
+
+    function showAutocomplete(suggestions) {
+      autocompleteList.innerHTML = suggestions
+        .map(
+          (s) => `
+            <div class="autocomplete-item" data-query="${escapeHtml(s)}">
+                <i class="bi bi-search"></i>${escapeHtml(s)}
+            </div>
+        `
+        )
+        .join("");
+
+      autocompleteList
+        .querySelectorAll(".autocomplete-item")
+        .forEach((item) => {
+          item.addEventListener("click", function () {
+            searchInput.value = this.dataset.query;
+            hideAutocomplete();
+            performSearch();
+          });
+        });
+
+      autocompleteDropdown.classList.add("show");
+    }
+
+    function hideAutocomplete() {
+      autocompleteDropdown.classList.remove("show");
+    }
+
+    async function performSearch(page = 1) {
+      const query = searchInput.value.trim();
+      if (!query) return;
+
+      currentQuery = query;
+      currentPage = page;
+
+      const params = new URLSearchParams({
+        q: query,
+        limit: document.getElementById("perPage").value,
+        offset: (page - 1) * parseInt(document.getElementById("perPage").value),
+        sort: document.getElementById("sortBy").value,
+      });
+
+      if (sourceFilter.value) params.append("source", sourceFilter.value);
+      if (document.getElementById("dateFrom").value)
+        params.append("date_from", document.getElementById("dateFrom").value);
+      if (document.getElementById("dateTo").value)
+        params.append("date_to", document.getElementById("dateTo").value);
+
+      // Show loading
+      searchResults.innerHTML = `
+            <div class="text-center py-5">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Searching...</span>
+                </div>
+                <p class="text-muted mt-3">Searching...</p>
+            </div>
+        `;
+
+      try {
+        const startTime = performance.now();
+        const response = await fetch(`/api/v1/search?${params}`, {
+          headers: { "X-API-Key": "xenodata-web" },
+        });
+        const data = await response.json();
+        const elapsed = ((performance.now() - startTime) / 1000).toFixed(2);
+
+        if (data.error) {
+          searchResults.innerHTML = `
+                    <div class="alert alert-danger">
+                        <i class="bi bi-exclamation-triangle me-2"></i>${data.error}
+                    </div>
+                `;
+          return;
+        }
+
+        displayResults(data, elapsed);
+      } catch (error) {
+        searchResults.innerHTML = `
+                <div class="alert alert-danger">
+                    <i class="bi bi-exclamation-triangle me-2"></i>Search failed: ${error.message}
+                </div>
+            `;
+      }
+    }
+
+    function displayResults(data, elapsed) {
+      const results = data.results || [];
+      const total = data.total || 0;
+
+      resultsHeader.style.display = "flex";
+      resultsCount.textContent = total.toLocaleString();
+      searchTime.textContent = `(${elapsed}s)`;
+      saveSearchBtn.style.display = "inline-block";
+
+      if (results.length === 0) {
+        searchResults.innerHTML = `
+                <div class="no-results">
+                    <i class="bi bi-search"></i>
+                    <h4>No results found</h4>
+                    <p class="text-muted">Try different keywords or adjust your filters</p>
+                </div>
+            `;
+        pagination.style.display = "none";
+        return;
+      }
+
+      searchResults.innerHTML = results
+        .map(
+          (result) => `
+            <div class="search-result-card position-relative">
+                <div class="result-score">
+                    <span class="relevance-badge ${getRelevanceClass(
+                      result.score
+                    )}">
+                        ${Math.round((result.score || 0) * 100)}% match
+                    </span>
+                </div>
+                <div class="result-title">
+                    <a href="/articles?id=${result.id}" target="_blank">
+                        ${highlightQuery(
+                          result.title || "Untitled",
+                          currentQuery
+                        )}
+                    </a>
+                </div>
+                <div class="result-snippet">
+                    ${highlightQuery(
+                      truncate(result.content || result.snippet || "", 200),
+                      currentQuery
+                    )}
+                </div>
+                <div class="result-meta">
+                    <span><i class="bi bi-globe"></i>${
+                      result.source || "Unknown"
+                    }</span>
+                    <span><i class="bi bi-calendar"></i>${formatDate(
+                      result.published || result.scraped_at
+                    )}</span>
+                    ${
+                      result.tags && result.tags.length
+                        ? `<span><i class="bi bi-tags"></i>${result.tags
+                            .slice(0, 3)
+                            .join(", ")}</span>`
+                        : ""
+                    }
+                </div>
+            </div>
+        `
+        )
+        .join("");
+
+      // Pagination
+      const perPage = parseInt(document.getElementById("perPage").value);
+      const totalPages = Math.ceil(total / perPage);
+
+      if (totalPages > 1) {
+        pagination.style.display = "block";
+        renderPagination(totalPages);
+      } else {
+        pagination.style.display = "none";
+      }
+
+      // Update facets if available
+      if (data.facets) {
+        renderFacets(data.facets);
+      }
+    }
+
+    function renderPagination(totalPages) {
+      const ul = pagination.querySelector("ul");
+      let html = "";
+
+      // Previous
+      html += `<li class="page-item ${currentPage === 1 ? "disabled" : ""}">
+            <a class="page-link" href="#" data-page="${
+              currentPage - 1
+            }">Previous</a>
+        </li>`;
+
+      // Page numbers
+      const startPage = Math.max(1, currentPage - 2);
+      const endPage = Math.min(totalPages, startPage + 4);
+
+      for (let i = startPage; i <= endPage; i++) {
+        html += `<li class="page-item ${i === currentPage ? "active" : ""}">
+                <a class="page-link" href="#" data-page="${i}">${i}</a>
+            </li>`;
+      }
+
+      // Next
+      html += `<li class="page-item ${
+        currentPage === totalPages ? "disabled" : ""
+      }">
+            <a class="page-link" href="#" data-page="${
+              currentPage + 1
+            }">Next</a>
+        </li>`;
+
+      ul.innerHTML = html;
+
+      // Add click handlers
+      ul.querySelectorAll(".page-link").forEach((link) => {
+        link.addEventListener("click", function (e) {
+          e.preventDefault();
+          const page = parseInt(this.dataset.page);
+          if (page >= 1 && page <= totalPages) {
+            performSearch(page);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }
+        });
+      });
+    }
+
+    async function loadFacets() {
+      try {
+        const response = await fetch("/api/v1/search/facets", {
+          headers: { "X-API-Key": "xenodata-web" },
+        });
+        const data = await response.json();
+
+        // Populate source filter
+        if (data.sources) {
+          data.sources.forEach((source) => {
+            const option = document.createElement("option");
+            option.value = source.name;
+            option.textContent = `${source.name} (${source.count})`;
+            sourceFilter.appendChild(option);
+          });
+        }
+
+        renderFacets(data);
+      } catch (error) {
+        console.error("Failed to load facets:", error);
+      }
+    }
+
+    function renderFacets(data) {
+      let html = "";
+
+      if (data.sources && data.sources.length > 0) {
+        html += `
+                <div class="facet-group">
+                    <h6>Sources</h6>
+                    ${data.sources
+                      .slice(0, 10)
+                      .map(
+                        (s) => `
+                        <div class="facet-item" data-filter="source" data-value="${s.name}">
+                            <span>${s.name}</span>
+                            <span class="facet-count">${s.count}</span>
+                        </div>
+                    `
+                      )
+                      .join("")}
+                </div>
+            `;
+      }
+
+      if (data.date_ranges) {
+        html += `
+                <div class="facet-group">
+                    <h6>Date Ranges</h6>
+                    ${Object.entries(data.date_ranges)
+                      .map(
+                        ([label, count]) => `
+                        <div class="facet-item" data-filter="date" data-value="${label}">
+                            <span>${label}</span>
+                            <span class="facet-count">${count}</span>
+                        </div>
+                    `
+                      )
+                      .join("")}
+                </div>
+            `;
+      }
+
+      if (html) {
+        facetsContainer.innerHTML = html;
+
+        // Add click handlers for facets
+        facetsContainer.querySelectorAll(".facet-item").forEach((item) => {
+          item.addEventListener("click", function () {
+            const filter = this.dataset.filter;
+            const value = this.dataset.value;
+
+            if (filter === "source") {
+              sourceFilter.value = value;
+            }
+
+            performSearch();
+          });
+        });
+      }
+    }
+
+    async function loadSavedSearches() {
+      try {
+        const response = await fetch("/api/v1/search/saved", {
+          headers: { "X-API-Key": "xenodata-web" },
+        });
+        const data = await response.json();
+
+        const container = document.getElementById("savedSearchesList");
+
+        if (data.saved_searches && data.saved_searches.length > 0) {
+          container.innerHTML = data.saved_searches
+            .map(
+              (search) => `
+                    <div class="saved-search-item">
+                        <div>
+                            <div class="fw-bold">${escapeHtml(
+                              search.name
+                            )}</div>
+                            <small class="text-muted">${escapeHtml(
+                              search.query
+                            )}</small>
+                        </div>
+                        <div>
+                            <button class="btn btn-sm btn-outline-primary me-1" onclick="runSavedSearch('${escapeHtml(
+                              search.query
+                            )}')">
+                                <i class="bi bi-play"></i>
+                            </button>
+                            <button class="btn btn-sm btn-outline-danger" onclick="deleteSavedSearch('${
+                              search.id
+                            }')">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                `
+            )
+            .join("");
+        } else {
+          container.innerHTML = `
+                    <div class="text-center py-3">
+                        <i class="bi bi-bookmark display-4 text-muted"></i>
+                        <p class="text-muted mt-2">No saved searches yet</p>
+                    </div>
+                `;
+        }
+      } catch (error) {
+        console.error("Failed to load saved searches:", error);
+      }
+    }
+
+    window.runSavedSearch = function (query) {
+      searchInput.value = query;
+      bootstrap.Modal.getInstance(
+        document.getElementById("savedSearchesModal")
+      ).hide();
+      performSearch();
+    };
+
+    window.deleteSavedSearch = async function (searchId) {
+      if (!confirm("Delete this saved search?")) return;
+
+      try {
+        await fetch(`/api/v1/search/saved/${searchId}`, {
+          method: "DELETE",
+          headers: { "X-API-Key": "xenodata-web" },
+        });
+        loadSavedSearches();
+        showToast("Search deleted", "success");
+      } catch (error) {
+        showToast("Failed to delete search", "danger");
+      }
+    };
+
+    // Helper functions
+    function escapeHtml(text) {
+      const div = document.createElement("div");
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    function highlightQuery(text, query) {
+      if (!query) return escapeHtml(text);
+      const escaped = escapeHtml(text);
+      const regex = new RegExp(
+        `(${query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`,
+        "gi"
+      );
+      return escaped.replace(regex, "<mark>$1</mark>");
+    }
+
+    function truncate(text, length) {
+      if (text.length <= length) return text;
+      return text.substring(0, length) + "...";
+    }
+
+    function formatDate(dateStr) {
+      if (!dateStr) return "Unknown";
+      try {
+        return new Date(dateStr).toLocaleDateString();
+      } catch {
+        return dateStr;
+      }
+    }
+
+    function getRelevanceClass(score) {
+      if (score >= 0.7) return "relevance-high";
+      if (score >= 0.4) return "relevance-medium";
+      return "relevance-low";
+    }
+
+    function showToast(message, type = "info") {
+      // Simple toast implementation
+      const toast = document.createElement("div");
+      toast.className = `alert alert-${type} position-fixed`;
+      toast.style.cssText =
+        "top: 20px; right: 20px; z-index: 9999; min-width: 200px;";
+      toast.innerHTML = message;
+      document.body.appendChild(toast);
+      setTimeout(() => toast.remove(), 3000);
+    }
+
+    // Check URL params for initial search
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get("q")) {
+      searchInput.value = urlParams.get("q");
+      performSearch();
+    }
+  });
+</script>
+{% endblock %}

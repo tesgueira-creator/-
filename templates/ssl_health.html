@@ -1,0 +1,637 @@
+{% extends "base.html" %} {% block title %}SSL Health - XENODATA Scraper{%
+endblock %} {% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h2 class="mb-1">
+      <i class="bi bi-shield-check me-2"></i>SSL Health Monitor
+    </h2>
+    <small class="text-secondary"
+      >Monitor and manage SSL certificate issues across sources</small
+    >
+  </div>
+  <button class="btn btn-primary" onclick="checkAllSSL()">
+    <i class="bi bi-arrow-clockwise me-1"></i>Check All Sources
+  </button>
+</div>
+
+<!-- SSL Overview -->
+<div class="row mb-4 g-4">
+  <div class="col-md-3">
+    <div class="card">
+      <div class="card-body text-center">
+        <div class="text-success fs-2 fw-bold" id="ssl-valid">0</div>
+        <small class="text-secondary">Valid Certificates</small>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card">
+      <div class="card-body text-center">
+        <div class="text-warning fs-2 fw-bold" id="ssl-expiring">0</div>
+        <small class="text-secondary">Expiring Soon</small>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card">
+      <div class="card-body text-center">
+        <div class="text-danger fs-2 fw-bold" id="ssl-errors">0</div>
+        <small class="text-secondary">Certificate Errors</small>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card">
+      <div class="card-body text-center">
+        <div class="text-info fs-2 fw-bold" id="ssl-bypassed">0</div>
+        <small class="text-secondary">Bypassed</small>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Common SSL Issues & Solutions -->
+<div class="card mb-4">
+  <div class="card-header">
+    <h5 class="mb-0">
+      <i class="bi bi-lightbulb me-2"></i>Common SSL Issues & Solutions
+    </h5>
+  </div>
+  <div class="card-body">
+    <div class="accordion" id="sslAccordion">
+      <div class="accordion-item bg-transparent border-secondary">
+        <h2 class="accordion-header">
+          <button
+            class="accordion-button bg-transparent text-light"
+            type="button"
+            data-bs-toggle="collapse"
+            data-bs-target="#collapse1"
+          >
+            <i class="bi bi-exclamation-triangle text-warning me-2"></i>
+            CERTIFICATE_VERIFY_FAILED - Self-signed certificate
+          </button>
+        </h2>
+        <div
+          id="collapse1"
+          class="accordion-collapse collapse show"
+          data-bs-parent="#sslAccordion"
+        >
+          <div class="accordion-body">
+            <p>
+              <strong>Cause:</strong> The server uses a self-signed certificate
+              not trusted by default.
+            </p>
+            <p><strong>Solutions:</strong></p>
+            <ol>
+              <li>
+                Enable "SSL Fallback" in Admin settings to auto-retry without
+                verification
+              </li>
+              <li>Add the certificate to trusted store</li>
+              <li>Use the source-specific SSL bypass option below</li>
+            </ol>
+            <button
+              class="btn btn-sm btn-outline-warning"
+              onclick="enableSSLFallback()"
+            >
+              <i class="bi bi-toggle-on me-1"></i>Enable Global SSL Fallback
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="accordion-item bg-transparent border-secondary">
+        <h2 class="accordion-header">
+          <button
+            class="accordion-button collapsed bg-transparent text-light"
+            type="button"
+            data-bs-toggle="collapse"
+            data-bs-target="#collapse2"
+          >
+            <i class="bi bi-x-circle text-danger me-2"></i>
+            SSL: CERTIFICATE_VERIFY_FAILED - Certificate has expired
+          </button>
+        </h2>
+        <div
+          id="collapse2"
+          class="accordion-collapse collapse"
+          data-bs-parent="#sslAccordion"
+        >
+          <div class="accordion-body">
+            <p>
+              <strong>Cause:</strong> The server's SSL certificate has expired.
+            </p>
+            <p><strong>Solutions:</strong></p>
+            <ol>
+              <li>Contact site administrator to renew certificate</li>
+              <li>
+                Temporarily bypass SSL verification for this source (not
+                recommended for sensitive data)
+              </li>
+              <li>
+                Use alternative URL if available (sometimes www vs non-www
+                differs)
+              </li>
+            </ol>
+          </div>
+        </div>
+      </div>
+
+      <div class="accordion-item bg-transparent border-secondary">
+        <h2 class="accordion-header">
+          <button
+            class="accordion-button collapsed bg-transparent text-light"
+            type="button"
+            data-bs-toggle="collapse"
+            data-bs-target="#collapse3"
+          >
+            <i class="bi bi-link-45deg text-info me-2"></i>
+            SSL: HOSTNAME_MISMATCH - Certificate doesn't match hostname
+          </button>
+        </h2>
+        <div
+          id="collapse3"
+          class="accordion-collapse collapse"
+          data-bs-parent="#sslAccordion"
+        >
+          <div class="accordion-body">
+            <p>
+              <strong>Cause:</strong> Certificate was issued for a different
+              domain.
+            </p>
+            <p><strong>Solutions:</strong></p>
+            <ol>
+              <li>Check if the correct URL is being used</li>
+              <li>Try with/without www prefix</li>
+              <li>Site may be misconfigured - bypass if trusted</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+
+      <div class="accordion-item bg-transparent border-secondary">
+        <h2 class="accordion-header">
+          <button
+            class="accordion-button collapsed bg-transparent text-light"
+            type="button"
+            data-bs-toggle="collapse"
+            data-bs-target="#collapse4"
+          >
+            <i class="bi bi-clock text-warning me-2"></i>
+            SSL Handshake Timeout
+          </button>
+        </h2>
+        <div
+          id="collapse4"
+          class="accordion-collapse collapse"
+          data-bs-parent="#sslAccordion"
+        >
+          <div class="accordion-body">
+            <p>
+              <strong>Cause:</strong> Server is slow to respond or network
+              issues.
+            </p>
+            <p><strong>Solutions:</strong></p>
+            <ol>
+              <li>Increase timeout in Admin settings</li>
+              <li>Check network connectivity</li>
+              <li>Server may be overloaded - try again later</li>
+            </ol>
+            <button
+              class="btn btn-sm btn-outline-info"
+              onclick="increaseTimeout()"
+            >
+              <i class="bi bi-stopwatch me-1"></i>Increase Timeout to 60s
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="accordion-item bg-transparent border-secondary">
+        <h2 class="accordion-header">
+          <button
+            class="accordion-button collapsed bg-transparent text-light"
+            type="button"
+            data-bs-toggle="collapse"
+            data-bs-target="#collapse5"
+          >
+            <i class="bi bi-shield-x text-danger me-2"></i>
+            TLS Version Not Supported
+          </button>
+        </h2>
+        <div
+          id="collapse5"
+          class="accordion-collapse collapse"
+          data-bs-parent="#sslAccordion"
+        >
+          <div class="accordion-body">
+            <p>
+              <strong>Cause:</strong> Server uses outdated TLS version (TLS
+              1.0/1.1).
+            </p>
+            <p><strong>Solutions:</strong></p>
+            <ol>
+              <li>Enable legacy TLS support (less secure)</li>
+              <li>Contact site administrator to upgrade</li>
+              <li>Use HTTP if available and data is not sensitive</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Source SSL Status -->
+<div class="card">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <h5 class="mb-0"><i class="bi bi-list-check me-2"></i>Source SSL Status</h5>
+    <input
+      type="text"
+      class="form-control w-25"
+      placeholder="Filter sources..."
+      id="ssl-filter"
+      onkeyup="filterSSLTable()"
+    />
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0">
+        <thead>
+          <tr>
+            <th>Source</th>
+            <th>URL</th>
+            <th>Status</th>
+            <th>Certificate</th>
+            <th>Expires</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="ssl-table">
+          <!-- Populated via JS -->
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Check Progress Modal -->
+<div
+  class="modal fade"
+  id="checkProgressModal"
+  tabindex="-1"
+  data-bs-backdrop="static"
+>
+  <div class="modal-dialog">
+    <div
+      class="modal-content"
+      style="background: var(--card-bg); border: 1px solid var(--border-color)"
+    >
+      <div class="modal-header border-secondary">
+        <h5 class="modal-title">
+          <i class="bi bi-shield-check me-2"></i>Checking SSL Certificates
+        </h5>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <div class="d-flex justify-content-between mb-1">
+            <span id="check-current">Checking...</span>
+            <span id="check-progress-text">0/0</span>
+          </div>
+          <div class="progress" style="height: 10px">
+            <div
+              class="progress-bar"
+              id="check-progress-bar"
+              style="width: 0%"
+            ></div>
+          </div>
+        </div>
+        <div
+          id="check-log"
+          class="mt-3"
+          style="max-height: 200px; overflow-y: auto; font-size: 0.85rem"
+        ></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Bypass Confirmation Modal -->
+<div class="modal fade" id="bypassModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div
+      class="modal-content"
+      style="background: var(--card-bg); border: 1px solid var(--border-color)"
+    >
+      <div class="modal-header border-secondary">
+        <h5 class="modal-title text-warning">
+          <i class="bi bi-exclamation-triangle me-2"></i>SSL Bypass Warning
+        </h5>
+        <button
+          type="button"
+          class="btn-close btn-close-white"
+          data-bs-dismiss="modal"
+        ></button>
+      </div>
+      <div class="modal-body">
+        <p>You are about to bypass SSL verification for:</p>
+        <p class="text-primary fw-bold" id="bypass-source"></p>
+        <div class="alert alert-warning">
+          <i class="bi bi-shield-exclamation me-2"></i>
+          <strong>Security Warning:</strong> Disabling SSL verification can
+          expose you to man-in-the-middle attacks. Only proceed if you trust
+          this source.
+        </div>
+      </div>
+      <div class="modal-footer border-secondary">
+        <button
+          type="button"
+          class="btn btn-outline-secondary"
+          data-bs-dismiss="modal"
+        >
+          Cancel
+        </button>
+        <button type="button" class="btn btn-warning" onclick="confirmBypass()">
+          <i class="bi bi-shield-slash me-1"></i>Bypass SSL
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %} {% block extra_js %}
+<script>
+  let currentBypassSource = null;
+  let sslData = [];
+
+  document.addEventListener("DOMContentLoaded", () => {
+    loadSSLStatus();
+  });
+
+  async function loadSSLStatus() {
+    try {
+      const response = await fetch("/api/v1/ssl/status");
+      sslData = await response.json();
+
+      // Update stats
+      document.getElementById("ssl-valid").textContent = sslData.filter(
+        (s) => s.status === "valid"
+      ).length;
+      document.getElementById("ssl-expiring").textContent = sslData.filter(
+        (s) => s.status === "expiring"
+      ).length;
+      document.getElementById("ssl-errors").textContent = sslData.filter(
+        (s) => s.status === "error"
+      ).length;
+      document.getElementById("ssl-bypassed").textContent = sslData.filter(
+        (s) => s.bypassed
+      ).length;
+
+      renderSSLTable(sslData);
+    } catch (error) {
+      console.error("Failed to load SSL status:", error);
+      showToast("Failed to load SSL status", "error");
+    }
+  }
+
+  function renderSSLTable(data) {
+    const tbody = document.getElementById("ssl-table");
+    tbody.innerHTML = data
+      .map((source) => {
+        const statusBadge = getStatusBadge(source.status, source.bypassed);
+        const expireClass =
+          source.days_until_expiry < 30
+            ? "text-warning"
+            : source.days_until_expiry < 7
+            ? "text-danger"
+            : "";
+
+        return `
+                <tr>
+                    <td><strong>${source.name}</strong></td>
+                    <td><small class="text-secondary">${source.url}</small></td>
+                    <td>${statusBadge}</td>
+                    <td>
+                        ${
+                          source.issuer
+                            ? `<small>${source.issuer}</small>`
+                            : '<span class="text-secondary">N/A</span>'
+                        }
+                    </td>
+                    <td class="${expireClass}">
+                        ${
+                          source.expiry_date
+                            ? source.expiry_date
+                            : '<span class="text-secondary">N/A</span>'
+                        }
+                        ${
+                          source.days_until_expiry
+                            ? `<br><small>(${source.days_until_expiry} days)</small>`
+                            : ""
+                        }
+                    </td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-primary me-1" onclick="checkSingleSSL('${
+                          source.id
+                        }')">
+                            <i class="bi bi-arrow-clockwise"></i>
+                        </button>
+                        ${
+                          !source.bypassed
+                            ? `
+                            <button class="btn btn-sm btn-outline-warning" onclick="bypassSSL('${source.id}', '${source.name}')">
+                                <i class="bi bi-shield-slash"></i>
+                            </button>
+                        `
+                            : `
+                            <button class="btn btn-sm btn-outline-success" onclick="enableSSL('${source.id}')">
+                                <i class="bi bi-shield-check"></i>
+                            </button>
+                        `
+                        }
+                    </td>
+                </tr>
+            `;
+      })
+      .join("");
+  }
+
+  function getStatusBadge(status, bypassed) {
+    if (bypassed) {
+      return '<span class="badge bg-info"><i class="bi bi-shield-slash me-1"></i>Bypassed</span>';
+    }
+    switch (status) {
+      case "valid":
+        return '<span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>Valid</span>';
+      case "expiring":
+        return '<span class="badge bg-warning"><i class="bi bi-clock me-1"></i>Expiring</span>';
+      case "error":
+        return '<span class="badge bg-danger"><i class="bi bi-x-circle me-1"></i>Error</span>';
+      default:
+        return '<span class="badge bg-secondary">Unknown</span>';
+    }
+  }
+
+  async function checkAllSSL() {
+    const modal = new bootstrap.Modal(
+      document.getElementById("checkProgressModal")
+    );
+    modal.show();
+
+    const progressBar = document.getElementById("check-progress-bar");
+    const progressText = document.getElementById("check-progress-text");
+    const currentEl = document.getElementById("check-current");
+    const logEl = document.getElementById("check-log");
+
+    logEl.innerHTML = "";
+
+    try {
+      const sources = sslData;
+      for (let i = 0; i < sources.length; i++) {
+        const source = sources[i];
+        currentEl.textContent = `Checking ${source.name}...`;
+        progressText.textContent = `${i + 1}/${sources.length}`;
+        progressBar.style.width = ((i + 1) / sources.length) * 100 + "%";
+
+        try {
+          const response = await fetch(`/api/v1/ssl/check/${source.id}`, {
+            method: "POST",
+          });
+          const result = await response.json();
+
+          const statusIcon =
+            result.status === "valid"
+              ? "✓"
+              : result.status === "error"
+              ? "✗"
+              : "⚠";
+          const statusClass =
+            result.status === "valid"
+              ? "text-success"
+              : result.status === "error"
+              ? "text-danger"
+              : "text-warning";
+
+          logEl.innerHTML += `<div class="${statusClass}">${statusIcon} ${
+            source.name
+          }: ${result.message || result.status}</div>`;
+        } catch (error) {
+          logEl.innerHTML += `<div class="text-danger">✗ ${source.name}: Check failed</div>`;
+        }
+
+        logEl.scrollTop = logEl.scrollHeight;
+        await new Promise((r) => setTimeout(r, 100)); // Small delay between checks
+      }
+
+      currentEl.textContent = "Complete!";
+      setTimeout(() => {
+        modal.hide();
+        loadSSLStatus();
+      }, 1500);
+    } catch (error) {
+      showToast("SSL check failed", "error");
+      modal.hide();
+    }
+  }
+
+  async function checkSingleSSL(id) {
+    showLoader();
+    try {
+      const response = await fetch(`/api/v1/ssl/check/${id}`, {
+        method: "POST",
+      });
+      const result = await response.json();
+
+      if (result.status === "valid") {
+        showToast("SSL certificate is valid", "success");
+      } else if (result.status === "error") {
+        showToast(`SSL error: ${result.message}`, "error");
+      } else {
+        showToast(`SSL warning: ${result.message}`, "warning");
+      }
+
+      loadSSLStatus();
+    } catch (error) {
+      showToast("SSL check failed", "error");
+    }
+    hideLoader();
+  }
+
+  function bypassSSL(id, name) {
+    currentBypassSource = id;
+    document.getElementById("bypass-source").textContent = name;
+    new bootstrap.Modal(document.getElementById("bypassModal")).show();
+  }
+
+  async function confirmBypass() {
+    if (!currentBypassSource) return;
+
+    bootstrap.Modal.getInstance(document.getElementById("bypassModal")).hide();
+    showLoader();
+
+    try {
+      await fetch(`/api/v1/ssl/bypass/${currentBypassSource}`, {
+        method: "POST",
+      });
+      showToast("SSL verification bypassed", "warning");
+      loadSSLStatus();
+    } catch (error) {
+      showToast("Failed to bypass SSL", "error");
+    }
+
+    hideLoader();
+    currentBypassSource = null;
+  }
+
+  async function enableSSL(id) {
+    showLoader();
+    try {
+      await fetch(`/api/v1/ssl/enable/${id}`, { method: "POST" });
+      showToast("SSL verification enabled", "success");
+      loadSSLStatus();
+    } catch (error) {
+      showToast("Failed to enable SSL", "error");
+    }
+    hideLoader();
+  }
+
+  async function enableSSLFallback() {
+    showLoader();
+    try {
+      await fetch("/api/v1/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ssl_fallback: true }),
+      });
+      showToast("SSL fallback enabled globally", "success");
+    } catch (error) {
+      showToast("Failed to enable SSL fallback", "error");
+    }
+    hideLoader();
+  }
+
+  async function increaseTimeout() {
+    showLoader();
+    try {
+      await fetch("/api/v1/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ request_timeout: 60 }),
+      });
+      showToast("Timeout increased to 60 seconds", "success");
+    } catch (error) {
+      showToast("Failed to update timeout", "error");
+    }
+    hideLoader();
+  }
+
+  function filterSSLTable() {
+    const filter = document.getElementById("ssl-filter").value.toLowerCase();
+    const filtered = sslData.filter(
+      (s) =>
+        s.name.toLowerCase().includes(filter) ||
+        s.url.toLowerCase().includes(filter)
+    );
+    renderSSLTable(filtered);
+  }
+</script>
+{% endblock %}

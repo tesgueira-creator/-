@@ -1,0 +1,1027 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{% block title %}XENODATA Scraper{% endblock %}</title>
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css"
+      rel="stylesheet"
+    />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0"></script>
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <style>
+      :root {
+        --primary-color: #6366f1;
+        --secondary-color: #8b5cf6;
+        --accent-color: #06b6d4;
+        --success-color: #22c55e;
+        --warning-color: #f59e0b;
+        --danger-color: #ef4444;
+        --info-color: #3b82f6;
+        --dark-bg: #0f172a;
+        --darker-bg: #020617;
+        --card-bg: #1e293b;
+        --card-hover: #334155;
+        --text-primary: #f8fafc;
+        --text-secondary: #94a3b8;
+        --border-color: rgba(255, 255, 255, 0.1);
+        --gradient-1: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+        --gradient-2: linear-gradient(135deg, #06b6d4 0%, #3b82f6 100%);
+        --gradient-3: linear-gradient(135deg, #22c55e 0%, #10b981 100%);
+        --shadow-lg: 0 10px 40px rgba(0, 0, 0, 0.4);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        background-color: var(--dark-bg);
+        color: var(--text-primary);
+        font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+        overflow-x: hidden;
+      }
+
+      /* Global Loading Bar */
+      #global-loader {
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 3px;
+        z-index: 9999;
+        display: none;
+      }
+      #global-loader .progress-bar {
+        height: 100%;
+        background: var(--gradient-1);
+        animation: loading 1.5s ease-in-out infinite;
+      }
+      @keyframes loading {
+        0% {
+          width: 0%;
+          margin-left: 0;
+        }
+        50% {
+          width: 50%;
+          margin-left: 25%;
+        }
+        100% {
+          width: 0%;
+          margin-left: 100%;
+        }
+      }
+
+      /* Sidebar */
+      .sidebar {
+        background: linear-gradient(
+          180deg,
+          var(--card-bg) 0%,
+          var(--darker-bg) 100%
+        );
+        min-height: 100vh;
+        border-right: 1px solid var(--border-color);
+        position: fixed;
+        width: 250px;
+        overflow-y: auto;
+        z-index: 1000;
+      }
+
+      .sidebar .nav-link {
+        color: var(--text-secondary);
+        padding: 14px 20px;
+        border-radius: 10px;
+        margin: 4px 12px;
+        transition: all 0.3s ease;
+        display: flex;
+        align-items: center;
+      }
+
+      .sidebar .nav-link:hover,
+      .sidebar .nav-link.active {
+        background: rgba(99, 102, 241, 0.2);
+        color: var(--primary-color);
+        transform: translateX(4px);
+      }
+
+      .sidebar .nav-link i {
+        margin-right: 12px;
+        width: 20px;
+        font-size: 1.1rem;
+      }
+
+      .sidebar .nav-link .badge {
+        margin-left: auto;
+        font-size: 0.7rem;
+      }
+
+      .nav-section {
+        padding: 8px 20px;
+        font-size: 0.7rem;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        color: var(--text-secondary);
+        margin-top: 20px;
+        opacity: 0.7;
+      }
+
+      /* Main Content */
+      .main-content {
+        margin-left: 250px;
+        padding: 30px;
+        min-height: 100vh;
+      }
+
+      /* Cards */
+      .card {
+        background: var(--card-bg);
+        border: 1px solid var(--border-color);
+        border-radius: 16px;
+        box-shadow: var(--shadow-lg);
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+      }
+
+      .card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 15px 50px rgba(0, 0, 0, 0.5);
+      }
+
+      .card-header {
+        background: transparent;
+        border-bottom: 1px solid var(--border-color);
+        padding: 20px;
+      }
+
+      .card-header h5 {
+        margin: 0;
+        display: flex;
+        align-items: center;
+      }
+
+      .card-header h5 i {
+        margin-right: 10px;
+        color: var(--primary-color);
+      }
+
+      /* Stat Cards */
+      .stat-card {
+        background: linear-gradient(
+          135deg,
+          var(--card-bg) 0%,
+          rgba(99, 102, 241, 0.1) 100%
+        );
+        border-radius: 16px;
+        padding: 24px;
+        transition: all 0.3s ease;
+        position: relative;
+        overflow: hidden;
+      }
+
+      .stat-card::before {
+        content: "";
+        position: absolute;
+        top: -50%;
+        right: -50%;
+        width: 100%;
+        height: 100%;
+        background: radial-gradient(
+          circle,
+          rgba(99, 102, 241, 0.1) 0%,
+          transparent 70%
+        );
+        transition: all 0.5s ease;
+      }
+
+      .stat-card:hover {
+        transform: translateY(-6px);
+        box-shadow: 0 20px 40px rgba(99, 102, 241, 0.2);
+      }
+
+      .stat-card:hover::before {
+        transform: scale(1.5);
+      }
+
+      .stat-value {
+        font-size: 2.5rem;
+        font-weight: 700;
+        background: var(--gradient-1);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        position: relative;
+      }
+
+      .stat-label {
+        color: var(--text-secondary);
+        font-size: 0.85rem;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        margin-top: 8px;
+      }
+
+      .stat-icon {
+        position: absolute;
+        top: 20px;
+        right: 20px;
+        font-size: 2.5rem;
+        opacity: 0.2;
+        color: var(--primary-color);
+      }
+
+      /* Progress Bars */
+      .progress {
+        height: 8px;
+        border-radius: 4px;
+        background: rgba(255, 255, 255, 0.1);
+        overflow: hidden;
+      }
+
+      .progress-bar {
+        background: var(--gradient-1);
+        transition: width 0.5s ease;
+      }
+
+      .progress-animated .progress-bar {
+        animation: progress-shine 2s linear infinite;
+      }
+
+      @keyframes progress-shine {
+        0% {
+          background-position: -200% center;
+        }
+        100% {
+          background-position: 200% center;
+        }
+      }
+
+      /* Buttons */
+      .btn-primary {
+        background: var(--gradient-1);
+        border: none;
+        padding: 10px 24px;
+        border-radius: 10px;
+        font-weight: 600;
+        transition: all 0.3s ease;
+      }
+
+      .btn-primary:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(99, 102, 241, 0.4);
+      }
+
+      .btn-outline-primary {
+        border: 2px solid var(--primary-color);
+        color: var(--primary-color);
+        background: transparent;
+        border-radius: 10px;
+      }
+
+      .btn-outline-primary:hover {
+        background: var(--primary-color);
+        color: white;
+      }
+
+      .btn-success {
+        background: var(--gradient-3);
+        border: none;
+      }
+      .btn-info {
+        background: var(--gradient-2);
+        border: none;
+      }
+
+      /* Log Entries */
+      .log-entry {
+        font-family: "Consolas", "Monaco", monospace;
+        font-size: 0.82rem;
+        padding: 10px 14px;
+        border-radius: 8px;
+        margin-bottom: 6px;
+        border-left: 3px solid transparent;
+        transition: all 0.2s ease;
+      }
+
+      .log-entry:hover {
+        transform: translateX(4px);
+      }
+
+      .log-INFO {
+        background: rgba(59, 130, 246, 0.15);
+        border-left-color: var(--info-color);
+      }
+      .log-SUCCESS {
+        background: rgba(34, 197, 94, 0.15);
+        border-left-color: var(--success-color);
+      }
+      .log-WARNING {
+        background: rgba(245, 158, 11, 0.15);
+        border-left-color: var(--warning-color);
+      }
+      .log-ERROR {
+        background: rgba(239, 68, 68, 0.15);
+        border-left-color: var(--danger-color);
+      }
+      .log-DEBUG {
+        background: rgba(148, 163, 184, 0.15);
+        border-left-color: var(--text-secondary);
+      }
+
+      /* Status Badges */
+      .status-badge {
+        padding: 6px 14px;
+        border-radius: 20px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .status-running {
+        background: rgba(34, 197, 94, 0.2);
+        color: var(--success-color);
+        animation: pulse-status 2s infinite;
+      }
+
+      .status-idle {
+        background: rgba(148, 163, 184, 0.2);
+        color: var(--text-secondary);
+      }
+
+      .status-error {
+        background: rgba(239, 68, 68, 0.2);
+        color: var(--danger-color);
+      }
+
+      @keyframes pulse-status {
+        0%,
+        100% {
+          box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.4);
+        }
+        50% {
+          box-shadow: 0 0 0 8px rgba(34, 197, 94, 0);
+        }
+      }
+
+      /* Brand Logo */
+      .brand-logo {
+        font-size: 1.4rem;
+        font-weight: 800;
+        background: var(--gradient-1);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+        padding: 24px 20px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        border-bottom: 1px solid var(--border-color);
+      }
+
+      .brand-logo i {
+        font-size: 1.8rem;
+        background: var(--gradient-2);
+        -webkit-background-clip: text;
+        -webkit-text-fill-color: transparent;
+      }
+
+      /* Tables */
+      .table {
+        color: var(--text-primary);
+      }
+
+      .table thead th {
+        border-color: var(--border-color);
+        color: var(--text-secondary);
+        font-weight: 600;
+        text-transform: uppercase;
+        font-size: 0.75rem;
+        letter-spacing: 0.5px;
+        padding: 16px;
+      }
+
+      .table tbody td {
+        border-color: rgba(255, 255, 255, 0.05);
+        padding: 14px 16px;
+        vertical-align: middle;
+      }
+
+      .table tbody tr {
+        transition: background 0.2s ease;
+      }
+
+      .table tbody tr:hover {
+        background: rgba(99, 102, 241, 0.05);
+      }
+
+      /* Item IDs */
+      .item-id {
+        font-family: "Consolas", monospace;
+        font-size: 0.75rem;
+        color: var(--accent-color);
+        background: rgba(6, 182, 212, 0.1);
+        padding: 2px 8px;
+        border-radius: 4px;
+      }
+
+      /* Tooltips */
+      .tooltip-inner {
+        background: var(--card-bg);
+        border: 1px solid var(--border-color);
+        border-radius: 8px;
+        padding: 8px 12px;
+      }
+
+      /* Form Controls */
+      .form-control,
+      .form-select {
+        background: rgba(255, 255, 255, 0.05);
+        border: 1px solid var(--border-color);
+        color: var(--text-primary);
+        border-radius: 10px;
+        padding: 12px 16px;
+      }
+
+      .form-control:focus,
+      .form-select:focus {
+        background: rgba(255, 255, 255, 0.08);
+        border-color: var(--primary-color);
+        box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
+        color: var(--text-primary);
+      }
+
+      .form-label {
+        color: var(--text-secondary);
+        font-weight: 500;
+        margin-bottom: 8px;
+      }
+
+      /* Image Gallery */
+      .image-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+        gap: 16px;
+      }
+
+      .image-card {
+        position: relative;
+        border-radius: 12px;
+        overflow: hidden;
+        aspect-ratio: 1;
+        cursor: pointer;
+        transition: all 0.3s ease;
+      }
+
+      .image-card img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transition: transform 0.3s ease;
+      }
+
+      .image-card:hover img {
+        transform: scale(1.1);
+      }
+
+      .image-card .overlay {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        background: linear-gradient(transparent, rgba(0, 0, 0, 0.8));
+        padding: 20px 12px 12px;
+        opacity: 0;
+        transition: opacity 0.3s ease;
+      }
+
+      .image-card:hover .overlay {
+        opacity: 1;
+      }
+
+      /* Admin Panel */
+      .admin-panel {
+        background: linear-gradient(
+          135deg,
+          rgba(239, 68, 68, 0.1) 0%,
+          var(--card-bg) 100%
+        );
+        border: 1px solid rgba(239, 68, 68, 0.3);
+        border-radius: 16px;
+        padding: 20px;
+      }
+
+      .admin-panel h6 {
+        color: var(--danger-color);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      /* Animations */
+      @keyframes pulse {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.5;
+        }
+      }
+
+      @keyframes slideIn {
+        from {
+          opacity: 0;
+          transform: translateY(20px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+        }
+        to {
+          opacity: 1;
+        }
+      }
+
+      .pulse {
+        animation: pulse 2s infinite;
+      }
+      .slide-in {
+        animation: slideIn 0.5s ease;
+      }
+      .fade-in {
+        animation: fadeIn 0.3s ease;
+      }
+
+      /* Scrollbar */
+      ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+      }
+
+      ::-webkit-scrollbar-track {
+        background: var(--darker-bg);
+      }
+
+      ::-webkit-scrollbar-thumb {
+        background: var(--card-bg);
+        border-radius: 4px;
+      }
+
+      ::-webkit-scrollbar-thumb:hover {
+        background: var(--card-hover);
+      }
+
+      /* Toast Notifications */
+      .toast-container {
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        z-index: 9999;
+      }
+
+      .toast {
+        background: var(--card-bg);
+        border: 1px solid var(--border-color);
+        border-radius: 12px;
+      }
+
+      /* Responsive */
+      @media (max-width: 992px) {
+        .sidebar {
+          width: 70px;
+          overflow: hidden;
+        }
+        .sidebar .nav-link span,
+        .sidebar .nav-section,
+        .sidebar .brand-logo span {
+          display: none;
+        }
+        .sidebar .nav-link {
+          justify-content: center;
+          padding: 14px;
+        }
+        .sidebar .nav-link i {
+          margin-right: 0;
+        }
+        .main-content {
+          margin-left: 70px;
+        }
+      }
+    </style>
+    {% block extra_css %}{% endblock %}
+  </head>
+  <body>
+    <!-- Global Loading Bar -->
+    <div id="global-loader">
+      <div class="progress-bar"></div>
+    </div>
+
+    <!-- Toast Container -->
+    <div class="toast-container"></div>
+
+    <div class="container-fluid p-0">
+      <!-- Sidebar -->
+      <div class="sidebar">
+        <div class="brand-logo">
+          <i class="bi bi-broadcast-pin"></i>
+          <span>XENODATA</span>
+        </div>
+
+        <div class="nav-section">Main</div>
+        <nav class="nav flex-column">
+          <a
+            class="nav-link {% if request.endpoint == 'index' %}active{% endif %}"
+            href="/"
+          >
+            <i class="bi bi-speedometer2"></i>
+            <span>Dashboard</span>
+          </a>
+          <a
+            class="nav-link {% if request.endpoint == 'articles_page' %}active{% endif %}"
+            href="/articles"
+          >
+            <i class="bi bi-newspaper"></i>
+            <span>News Articles</span>
+            <span class="badge bg-primary" id="article-count-badge">0</span>
+          </a>
+          <a
+            class="nav-link {% if request.endpoint == 'ufo_reports_page' %}active{% endif %}"
+            href="/ufo-reports"
+          >
+            <i class="bi bi-stars"></i>
+            <span>UFO Reports</span>
+          </a>
+          <a
+            class="nav-link {% if request.endpoint == 'images_page' %}active{% endif %}"
+            href="/images"
+          >
+            <i class="bi bi-images"></i>
+            <span>Images</span>
+          </a>
+        </nav>
+
+        <div class="nav-section">Data Sources</div>
+        <nav class="nav flex-column">
+          <a
+            class="nav-link {% if request.endpoint == 'sources_page' %}active{% endif %}"
+            href="/sources"
+          >
+            <i class="bi bi-globe"></i>
+            <span>Sources</span>
+          </a>
+          <a
+            class="nav-link {% if request.endpoint == 'nuforc_page' %}active{% endif %}"
+            href="/sources/nuforc"
+          >
+            <i class="bi bi-database"></i>
+            <span>NUFORC</span>
+          </a>
+          <a
+            class="nav-link {% if request.endpoint == 'mufon_page' %}active{% endif %}"
+            href="/sources/mufon"
+          >
+            <i class="bi bi-file-earmark-text"></i>
+            <span>MUFON</span>
+          </a>
+        </nav>
+
+        <div class="nav-section">System</div>
+        <nav class="nav flex-column">
+          <a
+            class="nav-link {% if request.endpoint == 'search_page' %}active{% endif %}"
+            href="/search"
+          >
+            <i class="bi bi-search"></i>
+            <span>Search</span>
+            <span class="badge bg-primary ms-auto">New</span>
+          </a>
+          <a
+            class="nav-link {% if request.endpoint == 'analytics_page' %}active{% endif %}"
+            href="/analytics"
+          >
+            <i class="bi bi-graph-up"></i>
+            <span>Analytics</span>
+          </a>
+          <a
+            class="nav-link {% if request.endpoint == 'quality_page' %}active{% endif %}"
+            href="/quality"
+          >
+            <i class="bi bi-shield-check"></i>
+            <span>Quality</span>
+            <span class="badge bg-primary ms-auto">New</span>
+          </a>
+          <a
+            class="nav-link {% if request.endpoint == 'notifications_page' %}active{% endif %}"
+            href="/notifications"
+          >
+            <i class="bi bi-bell"></i>
+            <span>Notifications</span>
+            <span class="badge bg-primary ms-auto">New</span>
+          </a>
+          <a
+            class="nav-link {% if request.endpoint == 'logs_page' %}active{% endif %}"
+            href="/logs"
+          >
+            <i class="bi bi-terminal"></i>
+            <span>Logs</span>
+          </a>
+          <a
+            class="nav-link {% if request.endpoint == 'ssl_health_page' %}active{% endif %}"
+            href="/ssl-health"
+          >
+            <i class="bi bi-shield-lock"></i>
+            <span>SSL Health</span>
+          </a>
+          <a
+            class="nav-link {% if request.endpoint == 'settings_page' %}active{% endif %}"
+            href="/settings"
+          >
+            <i class="bi bi-gear"></i>
+            <span>Settings</span>
+          </a>
+        </nav>
+
+        <div class="nav-section">Admin</div>
+        <nav class="nav flex-column">
+          <a
+            class="nav-link {% if request.endpoint == 'admin_page' %}active{% endif %}"
+            href="/admin"
+          >
+            <i class="bi bi-sliders"></i>
+            <span>Admin Panel</span>
+          </a>
+          <a
+            class="nav-link {% if request.endpoint == 'api_docs_page' %}active{% endif %}"
+            href="/api-docs"
+          >
+            <i class="bi bi-code-square"></i>
+            <span>API Docs</span>
+            <span class="badge bg-primary ms-auto">New</span>
+          </a>
+        </nav>
+
+        <!-- Scraper Control -->
+        <div class="p-3 mt-auto">
+          <div class="card">
+            <div class="card-body p-3">
+              <div id="scraper-status" class="text-center mb-3">
+                <span class="status-badge status-idle">
+                  <i class="bi bi-circle-fill"></i> Idle
+                </span>
+              </div>
+              <div
+                id="scrape-progress-container"
+                class="mb-3"
+                style="display: none"
+              >
+                <div class="d-flex justify-content-between mb-1">
+                  <small class="text-secondary">Progress</small>
+                  <small id="scrape-progress-text">0%</small>
+                </div>
+                <div class="progress progress-animated">
+                  <div
+                    class="progress-bar scrape-progress"
+                    style="width: 0%"
+                  ></div>
+                </div>
+              </div>
+              <button
+                id="btn-start-scrape"
+                class="btn btn-primary btn-sm w-100 mb-2"
+              >
+                <i class="bi bi-play-fill"></i> Start Scrape
+              </button>
+              <button
+                id="btn-stop-scrape"
+                class="btn btn-outline-danger btn-sm w-100"
+                disabled
+              >
+                <i class="bi bi-stop-fill"></i> Stop
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Content -->
+      <div class="main-content">{% block content %}{% endblock %}</div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+      // Global State
+      const XenoData = {
+        socket: null,
+        state: { is_running: false },
+        stats: {},
+      };
+
+      // Initialize WebSocket
+      XenoData.socket = io();
+
+      XenoData.socket.on("connect", () => {
+        console.log("🔌 Connected to XENODATA server");
+        XenoData.socket.emit("get_state");
+      });
+
+      XenoData.socket.on("state", (state) => {
+        XenoData.state = state;
+        updateScraperUI(state);
+      });
+
+      XenoData.socket.on("progress", (data) => {
+        updateProgressUI(data);
+      });
+
+      XenoData.socket.on("log", (entry) => {
+        addLogEntry(entry);
+      });
+
+      XenoData.socket.on("stats", (stats) => {
+        XenoData.stats = stats;
+        updateStatsUI(stats);
+      });
+
+      // UI Update Functions
+      function updateScraperUI(state) {
+        const statusEl = document.getElementById("scraper-status");
+        const startBtn = document.getElementById("btn-start-scrape");
+        const stopBtn = document.getElementById("btn-stop-scrape");
+        const progressContainer = document.getElementById(
+          "scrape-progress-container"
+        );
+
+        if (state.is_running) {
+          statusEl.innerHTML =
+            '<span class="status-badge status-running"><i class="bi bi-circle-fill"></i> Running</span>';
+          startBtn.disabled = true;
+          stopBtn.disabled = false;
+          if (progressContainer) progressContainer.style.display = "block";
+        } else {
+          statusEl.innerHTML =
+            '<span class="status-badge status-idle"><i class="bi bi-circle-fill"></i> Idle</span>';
+          startBtn.disabled = false;
+          stopBtn.disabled = true;
+          if (progressContainer) progressContainer.style.display = "none";
+        }
+      }
+
+      function updateProgressUI(data) {
+        const progressBars = document.querySelectorAll(".scrape-progress");
+        const progressText = document.getElementById("scrape-progress-text");
+        const progressContainer = document.getElementById(
+          "scrape-progress-container"
+        );
+
+        progressBars.forEach((bar) => {
+          bar.style.width = data.percentage + "%";
+        });
+
+        if (progressText) {
+          progressText.textContent = Math.round(data.percentage) + "%";
+        }
+
+        if (progressContainer && data.percentage > 0) {
+          progressContainer.style.display = "block";
+        }
+      }
+
+      function updateStatsUI(stats) {
+        const badge = document.getElementById("article-count-badge");
+        if (badge && stats.total_articles) {
+          badge.textContent = stats.total_articles;
+        }
+      }
+
+      function addLogEntry(entry) {
+        const containers = document.querySelectorAll(".live-logs, #live-logs");
+        containers.forEach((container) => {
+          const logEl = document.createElement("div");
+          logEl.className = `log-entry log-${entry.level} fade-in`;
+          logEl.innerHTML = `
+                    <span class="text-secondary">${
+                      entry.timestamp?.substring(11, 19) || ""
+                    }</span>
+                    <span class="badge bg-${getLevelColor(entry.level)} me-2">${
+            entry.level
+          }</span>
+                    ${entry.message}
+                `;
+          container.prepend(logEl);
+
+          // Keep only last 100 logs
+          while (container.children.length > 100) {
+            container.removeChild(container.lastChild);
+          }
+        });
+      }
+
+      function getLevelColor(level) {
+        const colors = {
+          INFO: "info",
+          SUCCESS: "success",
+          WARNING: "warning",
+          ERROR: "danger",
+          DEBUG: "secondary",
+        };
+        return colors[level] || "secondary";
+      }
+
+      // Global Loading Functions
+      function showLoader() {
+        document.getElementById("global-loader").style.display = "block";
+      }
+
+      function hideLoader() {
+        document.getElementById("global-loader").style.display = "none";
+      }
+
+      // Toast Notifications
+      function showToast(message, type = "info") {
+        const container = document.querySelector(".toast-container");
+        const toast = document.createElement("div");
+        toast.className = `toast show fade-in`;
+        toast.innerHTML = `
+                <div class="toast-header">
+                    <i class="bi bi-${
+                      type === "success"
+                        ? "check-circle"
+                        : type === "error"
+                        ? "x-circle"
+                        : "info-circle"
+                    } me-2"></i>
+                    <strong class="me-auto">XENODATA</strong>
+                    <button type="button" class="btn-close" data-bs-dismiss="toast"></button>
+                </div>
+                <div class="toast-body">${message}</div>
+            `;
+        container.appendChild(toast);
+
+        setTimeout(() => {
+          toast.remove();
+        }, 5000);
+      }
+
+      // Button handlers
+      document
+        .getElementById("btn-start-scrape")
+        ?.addEventListener("click", async () => {
+          showLoader();
+          try {
+            const response = await fetch("/api/v1/scrape/start", {
+              method: "POST",
+            });
+            const data = await response.json();
+            if (data.status === "started") {
+              XenoData.socket.emit("get_state");
+              showToast("Scraping started", "success");
+            }
+          } catch (error) {
+            showToast("Failed to start scraping", "error");
+          }
+          hideLoader();
+        });
+
+      document
+        .getElementById("btn-stop-scrape")
+        ?.addEventListener("click", async () => {
+          showLoader();
+          try {
+            await fetch("/api/v1/scrape/stop", { method: "POST" });
+            XenoData.socket.emit("get_state");
+            showToast("Scraping stopped", "info");
+          } catch (error) {
+            showToast("Failed to stop scraping", "error");
+          }
+          hideLoader();
+        });
+
+      // Fetch stats on load
+      async function fetchStats() {
+        try {
+          const response = await fetch("/api/v1/stats");
+          const stats = await response.json();
+          updateStatsUI(stats);
+        } catch (error) {
+          console.error("Failed to fetch stats:", error);
+        }
+      }
+
+      // Initialize
+      document.addEventListener("DOMContentLoaded", () => {
+        fetchStats();
+      });
+    </script>
+    {% block extra_js %}{% endblock %}
+  </body>
+</html>

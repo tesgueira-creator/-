@@ -1,0 +1,286 @@
+{% extends "base.html" %}
+
+{% block title %}Articles - XENODATA Scraper{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2 class="mb-1"><i class="bi bi-newspaper me-2"></i>Articles</h2>
+        <small class="text-secondary">Browse and search scraped articles</small>
+    </div>
+    <div class="d-flex gap-2">
+        <form class="d-flex" action="/articles" method="GET">
+            <input type="search" class="form-control me-2" name="q" value="{{ query }}" placeholder="Search articles...">
+            <button type="submit" class="btn btn-primary">
+                <i class="bi bi-search"></i>
+            </button>
+        </form>
+    </div>
+</div>
+
+<!-- Filter Bar -->
+<div class="card mb-4">
+    <div class="card-body py-2">
+        <div class="row align-items-center g-3">
+            <div class="col-auto">
+                <label class="form-label mb-0 small text-secondary">Source:</label>
+            </div>
+            <div class="col-md-3">
+                <select class="form-select form-select-sm" id="sourceFilter" onchange="applyFilters()">
+                    <option value="">All Sources</option>
+                    {% for source in sources|default([]) %}
+                    <option value="{{ source }}">{{ source }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-auto">
+                <label class="form-label mb-0 small text-secondary">Sort:</label>
+            </div>
+            <div class="col-md-2">
+                <select class="form-select form-select-sm" id="sortBy" onchange="applyFilters()">
+                    <option value="newest">Newest First</option>
+                    <option value="oldest">Oldest First</option>
+                    <option value="title">Title A-Z</option>
+                </select>
+            </div>
+            <div class="col-auto">
+                <label class="form-label mb-0 small text-secondary">Per Page:</label>
+            </div>
+            <div class="col-md-1">
+                <select class="form-select form-select-sm" id="perPage" onchange="applyFilters()">
+                    <option value="10" {% if per_page == 10 %}selected{% endif %}>10</option>
+                    <option value="20" {% if per_page == 20 %}selected{% endif %}>20</option>
+                    <option value="50" {% if per_page == 50 %}selected{% endif %}>50</option>
+                    <option value="100" {% if per_page == 100 %}selected{% endif %}>100</option>
+                </select>
+            </div>
+            <div class="col-auto ms-auto">
+                <span class="badge bg-primary" id="resultCount">{{ articles|length }} articles</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Articles Grid -->
+<div class="row g-4" id="articlesGrid">
+    {% for article in articles %}
+    <div class="col-md-6 col-lg-4">
+        <div class="card h-100 article-card" data-id="{{ article.id }}">
+            {% if article.image %}
+            <img src="{{ article.image }}" class="card-img-top" alt="{{ article.title }}" 
+                 style="height: 160px; object-fit: cover;" loading="lazy"
+                 onerror="this.style.display='none'">
+            {% else %}
+            <div class="card-img-top d-flex align-items-center justify-content-center" 
+                 style="height: 160px; background: linear-gradient(135deg, var(--primary-color), var(--secondary-color));">
+                <i class="bi bi-newspaper" style="font-size: 3rem; opacity: 0.3;"></i>
+            </div>
+            {% endif %}
+            <div class="card-body">
+                <h5 class="card-title text-truncate" title="{{ article.title }}">
+                    {{ article.title }}
+                </h5>
+                <p class="card-text text-secondary small" style="display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;">
+                    {{ article.summary or article.content[:200] if article.content else 'No content available' }}
+                </p>
+            </div>
+            <div class="card-footer bg-transparent border-top-0 pt-0">
+                <div class="d-flex justify-content-between align-items-center">
+                    <span class="badge bg-secondary">{{ article.source }}</span>
+                    <small class="text-secondary">
+                        <i class="bi bi-calendar me-1"></i>
+                        {{ format_datetime(article.published or article.scraped_at) }}
+                    </small>
+                </div>
+                <div class="mt-2">
+                    <a href="{{ article.url }}" target="_blank" class="btn btn-sm btn-outline-primary w-100">
+                        <i class="bi bi-box-arrow-up-right me-1"></i>View Original
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% else %}
+    <div class="col-12">
+        <div class="text-center py-5">
+            <i class="bi bi-inbox" style="font-size: 4rem; opacity: 0.3;"></i>
+            <h4 class="mt-3 text-secondary">No articles found</h4>
+            {% if query %}
+            <p class="text-secondary">Try adjusting your search terms</p>
+            <a href="/articles" class="btn btn-outline-primary">Clear Search</a>
+            {% else %}
+            <p class="text-secondary">Start scraping to collect articles</p>
+            <a href="/" class="btn btn-primary">Go to Dashboard</a>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Pagination -->
+{% if articles %}
+<nav class="mt-4" aria-label="Article pagination">
+    <ul class="pagination justify-content-center">
+        <li class="page-item {% if page == 1 %}disabled{% endif %}">
+            <a class="page-link" href="?page={{ page - 1 }}&per_page={{ per_page }}{% if query %}&q={{ query }}{% endif %}">
+                <i class="bi bi-chevron-left"></i> Previous
+            </a>
+        </li>
+        
+        {% for p in range(1, (total_pages|default(5)) + 1) %}
+        {% if p <= 5 or p == page or p == page - 1 or p == page + 1 %}
+        <li class="page-item {% if p == page %}active{% endif %}">
+            <a class="page-link" href="?page={{ p }}&per_page={{ per_page }}{% if query %}&q={{ query }}{% endif %}">{{ p }}</a>
+        </li>
+        {% elif p == 6 %}
+        <li class="page-item disabled"><span class="page-link">...</span></li>
+        {% endif %}
+        {% endfor %}
+        
+        <li class="page-item {% if not articles or articles|length < per_page %}disabled{% endif %}">
+            <a class="page-link" href="?page={{ page + 1 }}&per_page={{ per_page }}{% if query %}&q={{ query }}{% endif %}">
+                Next <i class="bi bi-chevron-right"></i>
+            </a>
+        </li>
+    </ul>
+</nav>
+{% endif %}
+
+<!-- Article Detail Modal -->
+<div class="modal fade" id="articleModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content" style="background: var(--card-bg); border: 1px solid var(--border-color);">
+            <div class="modal-header border-secondary">
+                <h5 class="modal-title" id="articleModalTitle">Article Details</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="articleModalBody">
+                <!-- Loaded via JS -->
+            </div>
+            <div class="modal-footer border-secondary">
+                <a href="#" target="_blank" class="btn btn-primary" id="articleModalLink">
+                    <i class="bi bi-box-arrow-up-right me-1"></i>View Original
+                </a>
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .article-card {
+        cursor: pointer;
+        transition: all 0.3s ease;
+        background: var(--card-bg);
+        border: 1px solid var(--border-color);
+    }
+    
+    .article-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 10px 30px rgba(99, 102, 241, 0.2);
+        border-color: var(--primary-color);
+    }
+    
+    .pagination .page-link {
+        background: var(--card-bg);
+        border-color: var(--border-color);
+        color: var(--text-primary);
+    }
+    
+    .pagination .page-link:hover {
+        background: var(--card-hover);
+        border-color: var(--primary-color);
+    }
+    
+    .pagination .page-item.active .page-link {
+        background: var(--primary-color);
+        border-color: var(--primary-color);
+    }
+    
+    .pagination .page-item.disabled .page-link {
+        background: transparent;
+        color: var(--text-secondary);
+    }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Article card click handler
+    document.querySelectorAll('.article-card').forEach(card => {
+        card.addEventListener('click', async (e) => {
+            if (e.target.closest('a')) return; // Don't trigger on link clicks
+            
+            const id = card.dataset.id;
+            if (!id) return;
+            
+            showLoader();
+            
+            try {
+                const response = await fetch(`/api/v1/article/${id}`);
+                if (response.ok) {
+                    const article = await response.json();
+                    showArticleModal(article);
+                }
+            } catch (error) {
+                console.error('Failed to load article:', error);
+                showToast('Failed to load article details', 'error');
+            }
+            
+            hideLoader();
+        });
+    });
+    
+    function showArticleModal(article) {
+        document.getElementById('articleModalTitle').textContent = article.title;
+        document.getElementById('articleModalLink').href = article.url;
+        
+        let content = `
+            <div class="mb-3">
+                <span class="badge bg-primary me-2">${article.source}</span>
+                <span class="badge bg-secondary me-2">${article.id || 'N/A'}</span>
+                <small class="text-secondary">
+                    <i class="bi bi-calendar me-1"></i>
+                    ${article.published || article.scraped_at || 'Unknown date'}
+                </small>
+            </div>
+        `;
+        
+        if (article.image) {
+            content += `<img src="${article.image}" class="img-fluid rounded mb-3" alt="${article.title}">`;
+        }
+        
+        if (article.author) {
+            content += `<p><strong>Author:</strong> ${article.author}</p>`;
+        }
+        
+        content += `<div class="article-content">${article.content || '<p class="text-secondary">No content available</p>'}</div>`;
+        
+        if (article.tags && article.tags.length) {
+            content += `<div class="mt-3">`;
+            article.tags.forEach(tag => {
+                content += `<span class="badge bg-outline-secondary me-1">${tag}</span>`;
+            });
+            content += `</div>`;
+        }
+        
+        document.getElementById('articleModalBody').innerHTML = content;
+        
+        new bootstrap.Modal(document.getElementById('articleModal')).show();
+    }
+    
+    function applyFilters() {
+        const source = document.getElementById('sourceFilter').value;
+        const sort = document.getElementById('sortBy').value;
+        const perPage = document.getElementById('perPage').value;
+        const query = new URLSearchParams(window.location.search).get('q') || '';
+        
+        let url = `/articles?per_page=${perPage}`;
+        if (query) url += `&q=${encodeURIComponent(query)}`;
+        if (source) url += `&source=${encodeURIComponent(source)}`;
+        if (sort) url += `&sort=${sort}`;
+        
+        window.location.href = url;
+    }
+</script>
+{% endblock %}

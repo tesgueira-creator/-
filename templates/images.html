@@ -1,0 +1,723 @@
+{% extends "base.html" %} {% block title %}Images - XENODATA Scraper{% endblock
+%} {% block extra_css %}
+<style>
+  .image-container {
+    position: relative;
+    border-radius: 12px;
+    overflow: hidden;
+    aspect-ratio: 1;
+    background: var(--card-bg);
+  }
+
+  .image-container img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.3s ease, filter 0.3s ease;
+  }
+
+  .image-container:hover img {
+    transform: scale(1.1);
+  }
+
+  .image-overlay {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: linear-gradient(transparent, rgba(0, 0, 0, 0.9));
+    padding: 40px 15px 15px;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+
+  .image-container:hover .image-overlay {
+    opacity: 1;
+  }
+
+  .image-badge {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-size: 0.7rem;
+    font-weight: 600;
+  }
+
+  .image-actions {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    display: flex;
+    gap: 5px;
+    opacity: 0;
+    transition: opacity 0.3s ease;
+  }
+
+  .image-container:hover .image-actions {
+    opacity: 1;
+  }
+
+  .filter-bar {
+    background: var(--card-bg);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 24px;
+  }
+
+  .loading-placeholder {
+    background: linear-gradient(
+      90deg,
+      var(--card-bg) 25%,
+      var(--card-hover) 50%,
+      var(--card-bg) 75%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 1.5s infinite;
+  }
+
+  @keyframes shimmer {
+    0% {
+      background-position: 200% 0;
+    }
+    100% {
+      background-position: -200% 0;
+    }
+  }
+
+  .lazy-image {
+    opacity: 0;
+    transition: opacity 0.5s ease;
+  }
+
+  .lazy-image.loaded {
+    opacity: 1;
+  }
+
+  .lightbox {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.95);
+    z-index: 9999;
+    display: none;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .lightbox.active {
+    display: flex;
+  }
+
+  .lightbox img {
+    max-width: 90%;
+    max-height: 90%;
+    border-radius: 12px;
+  }
+
+  .lightbox-close {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    font-size: 2rem;
+    color: white;
+    cursor: pointer;
+  }
+
+  .lightbox-nav {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 3rem;
+    color: white;
+    cursor: pointer;
+    padding: 20px;
+  }
+
+  .lightbox-nav.prev {
+    left: 20px;
+  }
+  .lightbox-nav.next {
+    right: 20px;
+  }
+
+  .lightbox-info {
+    position: absolute;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--card-bg);
+    padding: 15px 25px;
+    border-radius: 12px;
+    text-align: center;
+  }
+</style>
+{% endblock %} {% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h2 class="mb-1"><i class="bi bi-images me-2"></i>Image Gallery</h2>
+    <small class="text-secondary"
+      >Browse and manage scraped images from all sources</small
+    >
+  </div>
+  <div class="d-flex gap-2">
+    <button class="btn btn-outline-primary" onclick="downloadSelected()">
+      <i class="bi bi-download me-1"></i>Download Selected
+    </button>
+    <button class="btn btn-primary" onclick="scrapeNewImages()">
+      <i class="bi bi-plus-lg me-1"></i>Scrape Images
+    </button>
+  </div>
+</div>
+
+<!-- Filter Bar -->
+<div class="filter-bar">
+  <div class="row g-3 align-items-end">
+    <div class="col-md-3">
+      <label class="form-label">Source</label>
+      <select class="form-select" id="filter-source" onchange="filterImages()">
+        <option value="">All Sources</option>
+        <option value="nuforc">NUFORC</option>
+        <option value="mufon">MUFON</option>
+        <option value="ufo_sightings_daily">UFO Sightings Daily</option>
+        <option value="the_black_vault">The Black Vault</option>
+        <option value="other">Other</option>
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label">Status</label>
+      <select class="form-select" id="filter-status" onchange="filterImages()">
+        <option value="">All</option>
+        <option value="downloaded">Downloaded</option>
+        <option value="pending">Pending</option>
+        <option value="failed">Failed</option>
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label">Date Range</label>
+      <select class="form-select" id="filter-date" onchange="filterImages()">
+        <option value="">All Time</option>
+        <option value="today">Today</option>
+        <option value="week">This Week</option>
+        <option value="month">This Month</option>
+      </select>
+    </div>
+    <div class="col-md-3">
+      <label class="form-label">Search</label>
+      <div class="input-group">
+        <input
+          type="text"
+          class="form-control"
+          id="filter-search"
+          placeholder="Search by caption, ID..."
+        />
+        <button class="btn btn-outline-secondary" onclick="filterImages()">
+          <i class="bi bi-search"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Stats Cards -->
+<div class="row mb-4 g-3">
+  <div class="col-md-3">
+    <div class="card">
+      <div class="card-body text-center">
+        <div class="text-primary fs-2 fw-bold" id="stat-total">0</div>
+        <small class="text-secondary">Total Images</small>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card">
+      <div class="card-body text-center">
+        <div class="text-success fs-2 fw-bold" id="stat-downloaded">0</div>
+        <small class="text-secondary">Downloaded</small>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card">
+      <div class="card-body text-center">
+        <div class="text-warning fs-2 fw-bold" id="stat-pending">0</div>
+        <small class="text-secondary">Pending</small>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card">
+      <div class="card-body text-center">
+        <div class="text-info fs-2 fw-bold" id="stat-size">0 MB</div>
+        <small class="text-secondary">Total Size</small>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Download Progress -->
+<div class="card mb-4" id="download-progress" style="display: none">
+  <div class="card-body">
+    <div class="d-flex justify-content-between mb-2">
+      <span><i class="bi bi-download me-2"></i>Downloading images...</span>
+      <span id="download-progress-text">0 / 0</span>
+    </div>
+    <div class="progress progress-animated" style="height: 10px">
+      <div
+        class="progress-bar"
+        id="download-progress-bar"
+        style="width: 0%"
+      ></div>
+    </div>
+  </div>
+</div>
+
+<!-- Image Grid -->
+<div class="row g-3" id="image-grid">
+  <!-- Loading placeholders -->
+  {% for i in range(12) %}
+  <div class="col-lg-2 col-md-3 col-sm-4 col-6 loading-item">
+    <div
+      class="image-container loading-placeholder"
+      style="height: 200px"
+    ></div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- Load More -->
+<div class="text-center mt-4" id="load-more-container">
+  <button
+    class="btn btn-outline-primary btn-lg"
+    id="btn-load-more"
+    onclick="loadMoreImages()"
+  >
+    <i class="bi bi-arrow-down-circle me-2"></i>Load More
+  </button>
+</div>
+
+<!-- Empty State -->
+<div class="text-center py-5" id="empty-state" style="display: none">
+  <i class="bi bi-images text-secondary" style="font-size: 4rem"></i>
+  <h4 class="mt-3 text-secondary">No images found</h4>
+  <p class="text-secondary">
+    Start scraping to collect images from UFO reports
+  </p>
+  <button class="btn btn-primary" onclick="scrapeNewImages()">
+    <i class="bi bi-plus-lg me-1"></i>Scrape Images
+  </button>
+</div>
+
+<!-- Lightbox -->
+<div class="lightbox" id="lightbox" onclick="closeLightbox(event)">
+  <span class="lightbox-close" onclick="closeLightbox()">&times;</span>
+  <span class="lightbox-nav prev" onclick="navLightbox(-1)">&lsaquo;</span>
+  <span class="lightbox-nav next" onclick="navLightbox(1)">&rsaquo;</span>
+  <img id="lightbox-img" src="" alt="" />
+  <div class="lightbox-info">
+    <div id="lightbox-title" class="fw-bold"></div>
+    <small id="lightbox-meta" class="text-secondary"></small>
+  </div>
+</div>
+
+<!-- Scrape Images Modal -->
+<div class="modal fade" id="scrapeImagesModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div
+      class="modal-content"
+      style="background: var(--card-bg); border: 1px solid var(--border-color)"
+    >
+      <div class="modal-header border-secondary">
+        <h5 class="modal-title">
+          <i class="bi bi-images me-2"></i>Scrape Images
+        </h5>
+        <button
+          type="button"
+          class="btn-close btn-close-white"
+          data-bs-dismiss="modal"
+        ></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label">Image Source</label>
+          <select class="form-select" id="scrape-image-source">
+            <option value="nuforc">NUFORC Reports</option>
+            <option value="mufon">MUFON Cases</option>
+            <option value="all">All UFO Sources</option>
+            <option value="custom">Custom URL</option>
+          </select>
+        </div>
+
+        <div class="mb-3" id="custom-url-field" style="display: none">
+          <label class="form-label">Custom URL</label>
+          <input
+            type="url"
+            class="form-control"
+            id="scrape-custom-url"
+            placeholder="https://..."
+          />
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label">Max Images</label>
+          <input
+            type="number"
+            class="form-control"
+            id="scrape-max-images"
+            value="50"
+            min="1"
+            max="500"
+          />
+        </div>
+
+        <div class="form-check mb-2">
+          <input
+            class="form-check-input"
+            type="checkbox"
+            id="scrape-skip-existing"
+            checked
+          />
+          <label class="form-check-label" for="scrape-skip-existing">
+            Skip already downloaded images
+          </label>
+        </div>
+
+        <div class="form-check">
+          <input
+            class="form-check-input"
+            type="checkbox"
+            id="scrape-thumbnails"
+          />
+          <label class="form-check-label" for="scrape-thumbnails">
+            Generate thumbnails
+          </label>
+        </div>
+      </div>
+      <div class="modal-footer border-secondary">
+        <button
+          type="button"
+          class="btn btn-outline-secondary"
+          data-bs-dismiss="modal"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="btn btn-primary"
+          onclick="startImageScrape()"
+        >
+          <i class="bi bi-play me-1"></i>Start Scraping
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %} {% block extra_js %}
+<script>
+  let currentImages = [];
+  let currentPage = 1;
+  let currentIndex = 0;
+  let selectedImages = new Set();
+  const perPage = 24;
+
+  // Load images on page load
+  document.addEventListener("DOMContentLoaded", () => {
+    loadImages();
+    loadStats();
+
+    // Show/hide custom URL field
+    document
+      .getElementById("scrape-image-source")
+      .addEventListener("change", (e) => {
+        document.getElementById("custom-url-field").style.display =
+          e.target.value === "custom" ? "block" : "none";
+      });
+  });
+
+  async function loadImages() {
+    const source = document.getElementById("filter-source").value;
+    const status = document.getElementById("filter-status").value;
+    const date = document.getElementById("filter-date").value;
+    const search = document.getElementById("filter-search").value;
+
+    showLoader();
+    try {
+      const params = new URLSearchParams({
+        page: currentPage,
+        per_page: perPage,
+        source,
+        status,
+        date,
+        search,
+      });
+
+      const response = await fetch(`/api/v1/images?${params}`);
+      const data = await response.json();
+
+      currentImages = data.images || [];
+      renderImages(currentImages, currentPage === 1);
+
+      // Update load more button
+      document.getElementById("btn-load-more").style.display = data.has_more
+        ? "inline-block"
+        : "none";
+
+      // Show empty state if no images
+      document.getElementById("empty-state").style.display =
+        currentImages.length === 0 && currentPage === 1 ? "block" : "none";
+    } catch (error) {
+      console.error("Failed to load images:", error);
+      showToast("Failed to load images", "error");
+    }
+    hideLoader();
+  }
+
+  function renderImages(images, clear = true) {
+    const grid = document.getElementById("image-grid");
+
+    if (clear) {
+      grid.innerHTML = "";
+    } else {
+      // Remove loading placeholders
+      document.querySelectorAll(".loading-item").forEach((el) => el.remove());
+    }
+
+    images.forEach((img, index) => {
+      const col = document.createElement("div");
+      col.className = "col-lg-2 col-md-3 col-sm-4 col-6";
+
+      const statusBadge = img.downloaded
+        ? '<span class="image-badge bg-success">Downloaded</span>'
+        : '<span class="image-badge bg-warning">Pending</span>';
+
+      col.innerHTML = `
+                <div class="image-container" onclick="openLightbox(${currentImages.indexOf(
+                  img
+                )})">
+                    <img 
+                        src="${img.thumbnail_url || img.url}" 
+                        alt="${img.alt_text || "UFO Image"}"
+                        class="lazy-image"
+                        loading="lazy"
+                        onload="this.classList.add('loaded')"
+                        onerror="this.src='/static/img/placeholder.png'"
+                    >
+                    ${statusBadge}
+                    <div class="image-actions">
+                        <button class="btn btn-sm btn-light" onclick="event.stopPropagation(); toggleSelect('${
+                          img.id
+                        }', this)">
+                            <i class="bi bi-check-square"></i>
+                        </button>
+                        <button class="btn btn-sm btn-light" onclick="event.stopPropagation(); downloadImage('${
+                          img.id
+                        }')">
+                            <i class="bi bi-download"></i>
+                        </button>
+                    </div>
+                    <div class="image-overlay">
+                        <span class="item-id">${
+                          img.id?.substring(0, 8) || "N/A"
+                        }</span>
+                        <div class="small text-truncate mt-1">${
+                          img.caption || img.source || "Unknown"
+                        }</div>
+                    </div>
+                </div>
+            `;
+
+      grid.appendChild(col);
+    });
+  }
+
+  async function loadStats() {
+    try {
+      const response = await fetch("/api/v1/images/stats");
+      const stats = await response.json();
+
+      document.getElementById("stat-total").textContent = stats.total || 0;
+      document.getElementById("stat-downloaded").textContent =
+        stats.downloaded || 0;
+      document.getElementById("stat-pending").textContent = stats.pending || 0;
+      document.getElementById("stat-size").textContent = formatBytes(
+        stats.total_size || 0
+      );
+    } catch (error) {
+      console.error("Failed to load stats:", error);
+    }
+  }
+
+  function filterImages() {
+    currentPage = 1;
+    loadImages();
+  }
+
+  function loadMoreImages() {
+    currentPage++;
+    loadImages();
+  }
+
+  // Lightbox functions
+  function openLightbox(index) {
+    currentIndex = index;
+    const img = currentImages[index];
+
+    document.getElementById("lightbox-img").src = img.url;
+    document.getElementById("lightbox-title").textContent =
+      img.caption || `Image from ${img.source}`;
+    document.getElementById("lightbox-meta").textContent = `ID: ${
+      img.id
+    } | Source: ${img.source} | ${img.downloaded ? "Downloaded" : "Pending"}`;
+
+    document.getElementById("lightbox").classList.add("active");
+    document.body.style.overflow = "hidden";
+  }
+
+  function closeLightbox(event) {
+    if (!event || event.target.id === "lightbox") {
+      document.getElementById("lightbox").classList.remove("active");
+      document.body.style.overflow = "";
+    }
+  }
+
+  function navLightbox(direction) {
+    currentIndex =
+      (currentIndex + direction + currentImages.length) % currentImages.length;
+    openLightbox(currentIndex);
+  }
+
+  // Keyboard navigation
+  document.addEventListener("keydown", (e) => {
+    if (document.getElementById("lightbox").classList.contains("active")) {
+      if (e.key === "ArrowLeft") navLightbox(-1);
+      if (e.key === "ArrowRight") navLightbox(1);
+      if (e.key === "Escape") closeLightbox();
+    }
+  });
+
+  // Selection functions
+  function toggleSelect(id, btn) {
+    if (selectedImages.has(id)) {
+      selectedImages.delete(id);
+      btn.classList.remove("btn-primary");
+      btn.classList.add("btn-light");
+    } else {
+      selectedImages.add(id);
+      btn.classList.remove("btn-light");
+      btn.classList.add("btn-primary");
+    }
+  }
+
+  async function downloadSelected() {
+    if (selectedImages.size === 0) {
+      showToast("No images selected", "warning");
+      return;
+    }
+
+    showLoader();
+    try {
+      const response = await fetch("/api/v1/images/download", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: Array.from(selectedImages) }),
+      });
+
+      const data = await response.json();
+      showToast(`Downloaded ${data.count} images`, "success");
+      selectedImages.clear();
+      loadImages();
+    } catch (error) {
+      showToast("Download failed", "error");
+    }
+    hideLoader();
+  }
+
+  async function downloadImage(id) {
+    showLoader();
+    try {
+      const response = await fetch(`/api/v1/images/${id}/download`, {
+        method: "POST",
+      });
+      const data = await response.json();
+
+      if (data.success) {
+        showToast("Image downloaded", "success");
+        loadImages();
+      } else {
+        showToast("Download failed: " + data.error, "error");
+      }
+    } catch (error) {
+      showToast("Download failed", "error");
+    }
+    hideLoader();
+  }
+
+  function scrapeNewImages() {
+    new bootstrap.Modal(document.getElementById("scrapeImagesModal")).show();
+  }
+
+  async function startImageScrape() {
+    const source = document.getElementById("scrape-image-source").value;
+    const customUrl = document.getElementById("scrape-custom-url").value;
+    const maxImages = document.getElementById("scrape-max-images").value;
+    const skipExisting = document.getElementById(
+      "scrape-skip-existing"
+    ).checked;
+    const thumbnails = document.getElementById("scrape-thumbnails").checked;
+
+    bootstrap.Modal.getInstance(
+      document.getElementById("scrapeImagesModal")
+    ).hide();
+
+    document.getElementById("download-progress").style.display = "block";
+
+    try {
+      const response = await fetch("/api/v1/scrape/images", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          source,
+          custom_url: customUrl,
+          max_images: parseInt(maxImages),
+          skip_existing: skipExisting,
+          generate_thumbnails: thumbnails,
+        }),
+      });
+
+      const data = await response.json();
+      showToast(`Started scraping images from ${source}`, "success");
+    } catch (error) {
+      showToast("Failed to start scraping", "error");
+    }
+  }
+
+  // Socket events for download progress
+  XenoData.socket.on("image_progress", (data) => {
+    const progressBar = document.getElementById("download-progress-bar");
+    const progressText = document.getElementById("download-progress-text");
+
+    document.getElementById("download-progress").style.display = "block";
+    progressBar.style.width = data.percentage + "%";
+    progressText.textContent = `${data.current} / ${data.total}`;
+
+    if (data.percentage >= 100) {
+      setTimeout(() => {
+        document.getElementById("download-progress").style.display = "none";
+        loadImages();
+        loadStats();
+      }, 1000);
+    }
+  });
+
+  function formatBytes(bytes) {
+    if (bytes === 0) return "0 B";
+    const k = 1024;
+    const sizes = ["B", "KB", "MB", "GB"];
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + " " + sizes[i];
+  }
+</script>
+{% endblock %}

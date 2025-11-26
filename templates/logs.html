@@ -1,0 +1,149 @@
+{% extends "base.html" %}
+
+{% block title %}Logs - XENODATA Scraper{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2><i class="bi bi-terminal"></i> System Logs</h2>
+    <div>
+        <select class="form-select form-select-sm d-inline-block w-auto me-2" id="log-level-filter">
+            <option value="">All Levels</option>
+            <option value="INFO">INFO</option>
+            <option value="SUCCESS">SUCCESS</option>
+            <option value="WARNING">WARNING</option>
+            <option value="ERROR">ERROR</option>
+        </select>
+        <button class="btn btn-outline-primary btn-sm" onclick="refreshLogs()">
+            <i class="bi bi-arrow-clockwise"></i> Refresh
+        </button>
+        <button class="btn btn-outline-danger btn-sm" onclick="clearLogs()">
+            <i class="bi bi-trash"></i> Clear
+        </button>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-body p-3" style="max-height: 70vh; overflow-y: auto; font-family: 'Consolas', monospace;">
+        <div id="logs-container">
+            {% for log in logs|reverse %}
+            <div class="log-entry log-{{ log.level }}">
+                <span class="text-secondary">{{ log.timestamp }}</span>
+                <span class="badge bg-{{ 'success' if log.level == 'SUCCESS' else 'info' if log.level == 'INFO' else 'warning' if log.level == 'WARNING' else 'danger' }} ms-2">{{ log.level }}</span>
+                {{ log.message }}
+                {% if log.source %}
+                <span class="text-secondary">[{{ log.source }}]</span>
+                {% endif %}
+            </div>
+            {% else %}
+            <div class="text-secondary text-center py-4">
+                <i class="bi bi-inbox" style="font-size: 3rem;"></i>
+                <p class="mt-2">No logs yet. Start a scraping operation to see logs.</p>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<div class="row mt-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-file-text"></i> Log Files</h5>
+            </div>
+            <div class="card-body">
+                <ul class="list-group list-group-flush" style="background: transparent;">
+                    <li class="list-group-item d-flex justify-content-between align-items-center" style="background: transparent; border-color: rgba(255,255,255,0.1);">
+                        <span><i class="bi bi-file-earmark-text text-info"></i> scraping.log</span>
+                        <a href="#" class="btn btn-sm btn-outline-primary">Download</a>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center" style="background: transparent; border-color: rgba(255,255,255,0.1);">
+                        <span><i class="bi bi-file-earmark-text text-danger"></i> errors.log</span>
+                        <a href="#" class="btn btn-sm btn-outline-primary">Download</a>
+                    </li>
+                    <li class="list-group-item d-flex justify-content-between align-items-center" style="background: transparent; border-color: rgba(255,255,255,0.1);">
+                        <span><i class="bi bi-file-earmark-text text-secondary"></i> terminal-output.log</span>
+                        <a href="#" class="btn btn-sm btn-outline-primary">Download</a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0"><i class="bi bi-pie-chart"></i> Log Statistics</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="logStatsChart" height="200"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Log statistics chart
+    const logLevels = ['INFO', 'SUCCESS', 'WARNING', 'ERROR'];
+    const logCounts = logLevels.map(level => 
+        document.querySelectorAll(`.log-${level}`).length
+    );
+    
+    new Chart(document.getElementById('logStatsChart'), {
+        type: 'bar',
+        data: {
+            labels: logLevels,
+            datasets: [{
+                data: logCounts,
+                backgroundColor: ['#3b82f6', '#22c55e', '#f59e0b', '#ef4444']
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { display: false } },
+            scales: {
+                x: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8' } },
+                y: { grid: { color: 'rgba(255,255,255,0.05)' }, ticks: { color: '#94a3b8' } }
+            }
+        }
+    });
+    
+    // Filter logs
+    document.getElementById('log-level-filter').addEventListener('change', function() {
+        const level = this.value;
+        document.querySelectorAll('.log-entry').forEach(entry => {
+            if (!level || entry.classList.contains(`log-${level}`)) {
+                entry.style.display = 'block';
+            } else {
+                entry.style.display = 'none';
+            }
+        });
+    });
+    
+    async function refreshLogs() {
+        const response = await fetch('/api/v1/logs?limit=100');
+        const data = await response.json();
+        // Refresh logs display
+        location.reload();
+    }
+    
+    function clearLogs() {
+        if (confirm('Clear all session logs?')) {
+            document.getElementById('logs-container').innerHTML = '<div class="text-secondary text-center py-4">Logs cleared</div>';
+        }
+    }
+    
+    // Auto-scroll to bottom for new logs
+    socket.on('log', (entry) => {
+        const container = document.getElementById('logs-container');
+        const logEl = document.createElement('div');
+        logEl.className = `log-entry log-${entry.level}`;
+        logEl.innerHTML = `
+            <span class="text-secondary">${entry.timestamp}</span>
+            <span class="badge bg-${entry.level === 'SUCCESS' ? 'success' : entry.level === 'INFO' ? 'info' : entry.level === 'WARNING' ? 'warning' : 'danger'} ms-2">${entry.level}</span>
+            ${entry.message}
+        `;
+        container.insertBefore(logEl, container.firstChild);
+    });
+</script>
+{% endblock %}

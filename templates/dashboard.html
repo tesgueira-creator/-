@@ -1,0 +1,831 @@
+{% extends "base.html" %} {% block title %}Dashboard - XENODATA Scraper{%
+endblock %} {% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h2 class="mb-1"><i class="bi bi-speedometer2 me-2"></i>Dashboard</h2>
+    <small class="text-secondary"
+      >Real-time overview of your data collection system</small
+    >
+  </div>
+  <div class="d-flex align-items-center gap-3">
+    <span class="text-secondary"
+      ><i class="bi bi-clock me-1"></i>Last updated: {{
+      format_datetime(now.isoformat()) }}</span
+    >
+    <button class="btn btn-outline-primary btn-sm" onclick="refreshDashboard()">
+      <i class="bi bi-arrow-clockwise"></i> Refresh
+    </button>
+  </div>
+</div>
+
+<!-- Stats Cards -->
+<div class="row mb-4 g-4">
+  <div class="col-md-3 col-sm-6">
+    <div class="stat-card">
+      <i class="stat-icon bi bi-newspaper"></i>
+      <div class="stat-value" data-stat="total_articles">
+        {{ format_number(stats.total_articles) }}
+      </div>
+      <div class="stat-label">News Articles</div>
+      <div class="mt-2">
+        <small class="text-success"
+          ><i class="bi bi-arrow-up"></i> +{{ stats.get('today_articles', 0) }}
+          today</small
+        >
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3 col-sm-6">
+    <div class="stat-card">
+      <i class="stat-icon bi bi-stars"></i>
+      <div class="stat-value" data-stat="total_ufo_reports">
+        {{ format_number(stats.get('total_ufo_reports', 0)) }}
+      </div>
+      <div class="stat-label">UFO Reports</div>
+      <div class="mt-2">
+        <small class="text-info"
+          ><i class="bi bi-database"></i> NUFORC, MUFON</small
+        >
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3 col-sm-6">
+    <div class="stat-card">
+      <i class="stat-icon bi bi-images"></i>
+      <div class="stat-value" data-stat="total_images">
+        {{ format_number(stats.get('total_images', 0)) }}
+      </div>
+      <div class="stat-label">Images Collected</div>
+      <div class="mt-2">
+        <small class="text-warning"
+          ><i class="bi bi-hdd"></i> {{ stats.get('images_size', '0 MB')
+          }}</small
+        >
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3 col-sm-6">
+    <div class="stat-card">
+      <i class="stat-icon bi bi-globe"></i>
+      <div class="stat-value" data-stat="active_sources">
+        {{ stats.by_source|length if stats.by_source else 0 }}
+      </div>
+      <div class="stat-label">Active Sources</div>
+      <div class="mt-2">
+        <small class="text-success"
+          ><i class="bi bi-check-circle"></i> All operational</small
+        >
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Main Content Row -->
+<div class="row g-4">
+  <!-- Charts Column -->
+  <div class="col-lg-8">
+    <!-- Source Distribution Chart -->
+    <div class="card mb-4">
+      <div
+        class="card-header d-flex justify-content-between align-items-center"
+      >
+        <h5 class="mb-0">
+          <i class="bi bi-pie-chart me-2"></i>Articles by Source
+        </h5>
+        <div class="btn-group btn-group-sm">
+          <button
+            class="btn btn-outline-secondary active"
+            onclick="setChartType('doughnut')"
+          >
+            Doughnut
+          </button>
+          <button
+            class="btn btn-outline-secondary"
+            onclick="setChartType('bar')"
+          >
+            Bar
+          </button>
+          <button
+            class="btn btn-outline-secondary"
+            onclick="setChartType('polarArea')"
+          >
+            Polar
+          </button>
+        </div>
+      </div>
+      <div class="card-body">
+        <div style="height: 300px; position: relative">
+          <canvas id="sourceChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Activity Timeline Chart -->
+    <div class="card mb-4">
+      <div
+        class="card-header d-flex justify-content-between align-items-center"
+      >
+        <h5 class="mb-0">
+          <i class="bi bi-graph-up-arrow me-2"></i>Scraping Activity
+        </h5>
+        <div class="btn-group btn-group-sm">
+          <button class="btn btn-outline-secondary active" data-range="7d">
+            7 Days
+          </button>
+          <button class="btn btn-outline-secondary" data-range="30d">
+            30 Days
+          </button>
+          <button class="btn btn-outline-secondary" data-range="90d">
+            90 Days
+          </button>
+        </div>
+      </div>
+      <div class="card-body">
+        <div style="height: 250px; position: relative">
+          <canvas id="activityChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Category Distribution -->
+    <div class="card">
+      <div class="card-header">
+        <h5 class="mb-0"><i class="bi bi-tags me-2"></i>Content Categories</h5>
+      </div>
+      <div class="card-body">
+        <div style="height: 200px; position: relative">
+          <canvas id="categoryChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Column - Actions & Logs -->
+  <div class="col-lg-4">
+    <!-- Quick Actions -->
+    <div class="card mb-4">
+      <div class="card-header">
+        <h5 class="mb-0">
+          <i class="bi bi-lightning-charge me-2"></i>Quick Actions
+        </h5>
+      </div>
+      <div class="card-body">
+        <button
+          class="btn btn-primary w-100 mb-3"
+          onclick="startFullScrape()"
+          id="btn-full-scrape"
+        >
+          <i class="bi bi-collection me-2"></i>Scrape All Sources
+        </button>
+        <button class="btn btn-info w-100 mb-3" onclick="startUfoScrape()">
+          <i class="bi bi-stars me-2"></i>Scrape UFO Reports
+        </button>
+        <button class="btn btn-success w-100 mb-3" onclick="scrapeImages()">
+          <i class="bi bi-images me-2"></i>Download Images
+        </button>
+        <hr class="border-secondary" />
+        <button
+          class="btn btn-outline-primary w-100 mb-2"
+          data-bs-toggle="modal"
+          data-bs-target="#scrapeUrlModal"
+        >
+          <i class="bi bi-link-45deg me-2"></i>Scrape Single URL
+        </button>
+        <button class="btn btn-outline-secondary w-100" onclick="exportData()">
+          <i class="bi bi-download me-2"></i>Export Data
+        </button>
+      </div>
+    </div>
+
+    <!-- Scrape Progress -->
+    <div class="card mb-4" id="progress-card" style="display: none">
+      <div class="card-header bg-primary text-white">
+        <h5 class="mb-0">
+          <i class="bi bi-hourglass-split me-2"></i>Scraping in Progress
+        </h5>
+      </div>
+      <div class="card-body">
+        <div id="progress-task" class="mb-2 text-secondary">
+          Initializing...
+        </div>
+        <div class="d-flex justify-content-between mb-2">
+          <span>Progress</span>
+          <span id="progress-percent" class="fw-bold">0%</span>
+        </div>
+        <div class="progress progress-animated mb-3" style="height: 12px">
+          <div class="progress-bar scrape-progress" style="width: 0%"></div>
+        </div>
+        <div class="row text-center">
+          <div class="col-4">
+            <div class="fw-bold text-primary" id="progress-current">0</div>
+            <small class="text-secondary">Current</small>
+          </div>
+          <div class="col-4">
+            <div class="fw-bold text-success" id="progress-success">0</div>
+            <small class="text-secondary">Success</small>
+          </div>
+          <div class="col-4">
+            <div class="fw-bold text-danger" id="progress-failed">0</div>
+            <small class="text-secondary">Failed</small>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Logs -->
+    <div class="card">
+      <div
+        class="card-header d-flex justify-content-between align-items-center"
+      >
+        <h5 class="mb-0"><i class="bi bi-terminal me-2"></i>Live Logs</h5>
+        <div>
+          <button
+            class="btn btn-sm btn-outline-secondary me-1"
+            onclick="clearLogs()"
+          >
+            <i class="bi bi-trash"></i>
+          </button>
+          <a href="/logs" class="btn btn-sm btn-outline-primary">View All</a>
+        </div>
+      </div>
+      <div class="card-body p-2" style="max-height: 400px; overflow-y: auto">
+        <div id="live-logs" class="live-logs">
+          {% for log in state.logs[-15:]|reverse %}
+          <div class="log-entry log-{{ log.level }}">
+            <span class="text-secondary">{{ log.timestamp[11:19] }}</span>
+            <span
+              class="badge bg-{{ 'info' if log.level == 'INFO' else 'success' if log.level == 'SUCCESS' else 'warning' if log.level == 'WARNING' else 'danger' }} me-1"
+              >{{ log.level }}</span
+            >
+            {{ log.message[:60] }}{% if log.message|length > 60 %}...{% endif %}
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Recent Articles Section -->
+<div class="card mt-4">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <h5 class="mb-0">
+      <i class="bi bi-clock-history me-2"></i>Recent Articles
+    </h5>
+    <a href="/articles" class="btn btn-sm btn-outline-primary">View All</a>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0">
+        <thead>
+          <tr>
+            <th style="width: 100px">ID</th>
+            <th>Title</th>
+            <th style="width: 150px">Source</th>
+            <th style="width: 120px">Author</th>
+            <th style="width: 150px">Date</th>
+            <th style="width: 80px">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="recent-articles">
+          <!-- Populated via JavaScript -->
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Scrape URL Modal -->
+<div class="modal fade" id="scrapeUrlModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div
+      class="modal-content"
+      style="background: var(--card-bg); border: 1px solid var(--border-color)"
+    >
+      <div class="modal-header border-secondary">
+        <h5 class="modal-title">
+          <i class="bi bi-link-45deg me-2"></i>Scrape Single URL
+        </h5>
+        <button
+          type="button"
+          class="btn-close btn-close-white"
+          data-bs-dismiss="modal"
+        ></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label">URL to Scrape</label>
+          <div class="input-group">
+            <span class="input-group-text bg-dark border-secondary"
+              ><i class="bi bi-globe"></i
+            ></span>
+            <input
+              type="url"
+              class="form-control"
+              id="scrape-url-input"
+              placeholder="https://example.com/article"
+            />
+          </div>
+        </div>
+
+        <div class="row mb-3">
+          <div class="col-md-6">
+            <label class="form-label">Source Name (Optional)</label>
+            <input
+              type="text"
+              class="form-control"
+              id="scrape-source-name"
+              placeholder="Auto-detect"
+            />
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">Category</label>
+            <select class="form-select" id="scrape-category">
+              <option value="news">News</option>
+              <option value="ufo_report">UFO Report</option>
+              <option value="analysis">Analysis</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-check mb-3">
+          <input
+            class="form-check-input"
+            type="checkbox"
+            id="scrape-download-images"
+            checked
+          />
+          <label class="form-check-label" for="scrape-download-images">
+            Download images from page
+          </label>
+        </div>
+
+        <div
+          id="url-test-result"
+          class="alert alert-info"
+          style="display: none"
+        >
+          <h6><i class="bi bi-check-circle me-2"></i>Preview</h6>
+          <div class="row">
+            <div class="col-md-8">
+              <strong>Title:</strong> <span id="result-title"></span><br />
+              <strong>Content:</strong>
+              <span id="result-content"></span> characters<br />
+              <strong>Images:</strong> <span id="result-images"></span> found
+            </div>
+            <div class="col-md-4 text-end">
+              <span id="result-id" class="item-id"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer border-secondary">
+        <button type="button" class="btn btn-outline-info" onclick="testUrl()">
+          <i class="bi bi-search me-1"></i>Preview
+        </button>
+        <button
+          type="button"
+          class="btn btn-outline-secondary"
+          data-bs-dismiss="modal"
+        >
+          Cancel
+        </button>
+        <button type="button" class="btn btn-primary" onclick="scrapeUrl()">
+          <i class="bi bi-download me-1"></i>Scrape & Save
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Export Modal -->
+<div class="modal fade" id="exportModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div
+      class="modal-content"
+      style="background: var(--card-bg); border: 1px solid var(--border-color)"
+    >
+      <div class="modal-header border-secondary">
+        <h5 class="modal-title">
+          <i class="bi bi-download me-2"></i>Export Data
+        </h5>
+        <button
+          type="button"
+          class="btn-close btn-close-white"
+          data-bs-dismiss="modal"
+        ></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <label class="form-label">Export Format</label>
+          <select class="form-select" id="export-format">
+            <option value="json">JSON</option>
+            <option value="csv">CSV</option>
+            <option value="markdown">Markdown</option>
+            <option value="html">HTML Report</option>
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label">Data Type</label>
+          <select class="form-select" id="export-type">
+            <option value="all">All Data</option>
+            <option value="articles">Articles Only</option>
+            <option value="ufo_reports">UFO Reports Only</option>
+            <option value="images">Image Metadata</option>
+          </select>
+        </div>
+        <div class="form-check">
+          <input
+            class="form-check-input"
+            type="checkbox"
+            id="export-include-content"
+          />
+          <label class="form-check-label" for="export-include-content">
+            Include full content
+          </label>
+        </div>
+      </div>
+      <div class="modal-footer border-secondary">
+        <button
+          type="button"
+          class="btn btn-outline-secondary"
+          data-bs-dismiss="modal"
+        >
+          Cancel
+        </button>
+        <button type="button" class="btn btn-primary" onclick="doExport()">
+          <i class="bi bi-download me-1"></i>Download
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %} {% block extra_js %}
+<script>
+  // Chart instances
+  let sourceChart, activityChart, categoryChart;
+
+  // Initialize charts
+  const sourceData = {{ stats.by_source|tojson if stats.by_source else '{}' }};
+  const sourceLabels = Object.keys(sourceData).map(k => k ? k.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()) : 'Unknown');
+  const sourceValues = Object.values(sourceData);
+
+  const chartColors = [
+      '#6366f1', '#8b5cf6', '#ec4899', '#f43f5e', '#f97316',
+      '#eab308', '#22c55e', '#14b8a6', '#06b6d4', '#3b82f6'
+  ];
+
+  // Source Distribution Chart
+  sourceChart = new Chart(document.getElementById('sourceChart'), {
+      type: 'doughnut',
+      data: {
+          labels: sourceLabels,
+          datasets: [{
+              data: sourceValues,
+              backgroundColor: chartColors,
+              borderWidth: 0,
+              hoverBorderWidth: 3,
+              hoverBorderColor: '#fff'
+          }]
+      },
+      options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '60%',
+          plugins: {
+              legend: {
+                  position: 'right',
+                  labels: {
+                      color: '#94a3b8',
+                      padding: 15,
+                      usePointStyle: true,
+                      font: { size: 12 }
+                  }
+              },
+              tooltip: {
+                  backgroundColor: '#1e293b',
+                  titleColor: '#f8fafc',
+                  bodyColor: '#94a3b8',
+                  borderColor: 'rgba(255,255,255,0.1)',
+                  borderWidth: 1,
+                  padding: 12,
+                  callbacks: {
+                      label: (ctx) => ` ${ctx.label}: ${ctx.raw} articles (${Math.round(ctx.raw / ctx.dataset.data.reduce((a,b) => a+b, 0) * 100)}%)`
+                  }
+              }
+          }
+      }
+  });
+
+  // Activity Timeline Chart
+  activityChart = new Chart(document.getElementById('activityChart'), {
+      type: 'line',
+      data: {
+          labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+          datasets: [
+              {
+                  label: 'Articles',
+                  data: [12, 19, 8, 15, 22, 30, 25],
+                  borderColor: '#6366f1',
+                  backgroundColor: 'rgba(99, 102, 241, 0.1)',
+                  fill: true,
+                  tension: 0.4,
+                  pointRadius: 4,
+                  pointHoverRadius: 6
+              },
+              {
+                  label: 'UFO Reports',
+                  data: [5, 8, 3, 12, 7, 15, 10],
+                  borderColor: '#22c55e',
+                  backgroundColor: 'rgba(34, 197, 94, 0.1)',
+                  fill: true,
+                  tension: 0.4,
+                  pointRadius: 4,
+                  pointHoverRadius: 6
+              }
+          ]
+      },
+      options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: {
+              intersect: false,
+              mode: 'index'
+          },
+          plugins: {
+              legend: {
+                  labels: { color: '#94a3b8', usePointStyle: true }
+              },
+              tooltip: {
+                  backgroundColor: '#1e293b',
+                  titleColor: '#f8fafc',
+                  bodyColor: '#94a3b8',
+                  borderColor: 'rgba(255,255,255,0.1)',
+                  borderWidth: 1
+              }
+          },
+          scales: {
+              x: {
+                  grid: { color: 'rgba(255,255,255,0.05)', drawBorder: false },
+                  ticks: { color: '#94a3b8' }
+              },
+              y: {
+                  grid: { color: 'rgba(255,255,255,0.05)', drawBorder: false },
+                  ticks: { color: '#94a3b8' },
+                  beginAtZero: true
+              }
+          }
+      }
+  });
+
+  // Category Chart
+  categoryChart = new Chart(document.getElementById('categoryChart'), {
+      type: 'bar',
+      data: {
+          labels: ['UFO Sightings', 'News', 'Analysis', 'Research', 'Disclosure', 'Other'],
+          datasets: [{
+              label: 'Articles',
+              data: [45, 32, 28, 20, 15, 12],
+              backgroundColor: chartColors.slice(0, 6),
+              borderRadius: 8,
+              borderSkipped: false
+          }]
+      },
+      options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          indexAxis: 'y',
+          plugins: {
+              legend: { display: false },
+              tooltip: {
+                  backgroundColor: '#1e293b',
+                  titleColor: '#f8fafc',
+                  bodyColor: '#94a3b8'
+              }
+          },
+          scales: {
+              x: {
+                  grid: { color: 'rgba(255,255,255,0.05)' },
+                  ticks: { color: '#94a3b8' }
+              },
+              y: {
+                  grid: { display: false },
+                  ticks: { color: '#94a3b8' }
+              }
+          }
+      }
+  });
+
+  // Chart type switcher
+  function setChartType(type) {
+      sourceChart.config.type = type;
+      sourceChart.update();
+
+      document.querySelectorAll('[onclick^="setChartType"]').forEach(btn => {
+          btn.classList.remove('active');
+      });
+      event.target.classList.add('active');
+  }
+
+  // Load recent articles
+  async function loadRecentArticles() {
+      try {
+          const response = await fetch('/api/v1/articles?limit=5');
+          const data = await response.json();
+
+          const tbody = document.getElementById('recent-articles');
+          tbody.innerHTML = data.articles?.map(article => `
+              <tr>
+                  <td><span class="item-id">${article.id?.substring(0, 10) || 'N/A'}</span></td>
+                  <td>
+                      <a href="${article.url}" target="_blank" class="text-decoration-none text-light">
+                          ${article.title?.substring(0, 60) || 'Untitled'}${article.title?.length > 60 ? '...' : ''}
+                      </a>
+                  </td>
+                  <td><span class="badge bg-primary">${article.source_name || article.domain || 'Unknown'}</span></td>
+                  <td class="text-secondary">${article.author || 'Unknown'}</td>
+                  <td class="text-secondary">${article.scraped_at?.substring(0, 10) || 'N/A'}</td>
+                  <td>
+                      <button class="btn btn-sm btn-outline-primary" onclick="viewArticle('${article.id}')">
+                          <i class="bi bi-eye"></i>
+                      </button>
+                  </td>
+              </tr>
+          `).join('') || '<tr><td colspan="6" class="text-center text-secondary">No articles yet</td></tr>';
+      } catch (error) {
+          console.error('Failed to load recent articles:', error);
+      }
+  }
+
+  // Scraping functions
+  async function startFullScrape() {
+      showLoader();
+      try {
+          const response = await fetch('/api/v1/scrape/start', { method: 'POST' });
+          const data = await response.json();
+          if (data.status === 'started') {
+              document.getElementById('progress-card').style.display = 'block';
+              showToast('Scraping started for all sources', 'success');
+          }
+      } catch (error) {
+          showToast('Failed to start scraping', 'error');
+      }
+      hideLoader();
+  }
+
+  async function startUfoScrape() {
+      showLoader();
+      try {
+          const response = await fetch('/api/v1/scrape/ufo', { method: 'POST' });
+          showToast('UFO report scraping started', 'success');
+      } catch (error) {
+          showToast('Failed to start UFO scraping', 'error');
+      }
+      hideLoader();
+  }
+
+  async function scrapeImages() {
+      showLoader();
+      try {
+          const response = await fetch('/api/v1/scrape/images', { method: 'POST' });
+          showToast('Image download started', 'success');
+      } catch (error) {
+          showToast('Failed to start image download', 'error');
+      }
+      hideLoader();
+  }
+
+  async function testUrl() {
+      const url = document.getElementById('scrape-url-input').value;
+      if (!url) {
+          showToast('Please enter a URL', 'error');
+          return;
+      }
+
+      showLoader();
+      try {
+          const response = await fetch('/api/v1/test-url', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ url })
+          });
+          const data = await response.json();
+
+          if (data.success) {
+              document.getElementById('result-title').textContent = data.title || 'N/A';
+              document.getElementById('result-content').textContent = data.content_length || 0;
+              document.getElementById('result-images').textContent = data.images || 0;
+              document.getElementById('result-id').textContent = 'ID: ' + (data.id || 'AUTO');
+              document.getElementById('url-test-result').style.display = 'block';
+          } else {
+              showToast('Failed to fetch URL: ' + (data.error || 'Unknown error'), 'error');
+          }
+      } catch (error) {
+          showToast('Failed to test URL', 'error');
+      }
+      hideLoader();
+  }
+
+  async function scrapeUrl() {
+      const url = document.getElementById('scrape-url-input').value;
+      const sourceName = document.getElementById('scrape-source-name').value;
+      const category = document.getElementById('scrape-category').value;
+      const downloadImages = document.getElementById('scrape-download-images').checked;
+
+      if (!url) {
+          showToast('Please enter a URL', 'error');
+          return;
+      }
+
+      showLoader();
+      try {
+          const response = await fetch('/api/v1/scrape/url', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ url, source_name: sourceName, category, download_images: downloadImages })
+          });
+          const data = await response.json();
+
+          if (data.success) {
+              showToast('Article scraped and saved!', 'success');
+              bootstrap.Modal.getInstance(document.getElementById('scrapeUrlModal')).hide();
+              loadRecentArticles();
+          } else {
+              showToast('Failed to scrape: ' + (data.error || 'Unknown error'), 'error');
+          }
+      } catch (error) {
+          showToast('Failed to scrape URL', 'error');
+      }
+      hideLoader();
+  }
+
+  function exportData() {
+      new bootstrap.Modal(document.getElementById('exportModal')).show();
+  }
+
+  async function doExport() {
+      const format = document.getElementById('export-format').value;
+      const type = document.getElementById('export-type').value;
+      const includeContent = document.getElementById('export-include-content').checked;
+
+      showLoader();
+      try {
+          const response = await fetch(`/api/v1/export?format=${format}&type=${type}&include_content=${includeContent}`);
+          const blob = await response.blob();
+
+          const url = window.URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `xenodata_export_${new Date().toISOString().split('T')[0]}.${format}`;
+          a.click();
+
+          showToast('Export downloaded', 'success');
+          bootstrap.Modal.getInstance(document.getElementById('exportModal')).hide();
+      } catch (error) {
+          showToast('Export failed', 'error');
+      }
+      hideLoader();
+  }
+
+  function refreshDashboard() {
+      location.reload();
+  }
+
+  function clearLogs() {
+      document.getElementById('live-logs').innerHTML = '';
+  }
+
+  function viewArticle(id) {
+      window.location.href = `/articles/${id}`;
+  }
+
+  // Socket events for progress updates
+  XenoData.socket.on('progress', (data) => {
+      const progressCard = document.getElementById('progress-card');
+      progressCard.style.display = 'block';
+
+      document.getElementById('progress-task').textContent = data.task || 'Scraping...';
+      document.getElementById('progress-percent').textContent = Math.round(data.percentage) + '%';
+      document.querySelectorAll('.scrape-progress').forEach(bar => {
+          bar.style.width = data.percentage + '%';
+      });
+
+      if (data.current) document.getElementById('progress-current').textContent = data.current;
+      if (data.success) document.getElementById('progress-success').textContent = data.success;
+      if (data.failed) document.getElementById('progress-failed').textContent = data.failed;
+
+      if (data.percentage >= 100) {
+          setTimeout(() => {
+              progressCard.style.display = 'none';
+              loadRecentArticles();
+          }, 2000);
+      }
+  });
+
+  // Initialize on load
+  document.addEventListener('DOMContentLoaded', () => {
+      loadRecentArticles();
+  });
+</script>
+{% endblock %}

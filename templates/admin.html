@@ -1,0 +1,822 @@
+{% extends "base.html" %} {% block title %}Admin Panel - XENODATA Scraper{%
+endblock %} {% block extra_css %}
+<style>
+  .admin-section {
+    background: var(--card-bg);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 24px;
+  }
+
+  .admin-section h5 {
+    color: var(--primary-color);
+    border-bottom: 1px solid var(--border-color);
+    padding-bottom: 12px;
+    margin-bottom: 20px;
+  }
+
+  .danger-zone {
+    border: 1px solid var(--danger-color);
+    background: linear-gradient(
+      135deg,
+      rgba(239, 68, 68, 0.05) 0%,
+      var(--card-bg) 100%
+    );
+  }
+
+  .danger-zone h5 {
+    color: var(--danger-color);
+  }
+
+  .config-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  }
+
+  .config-item:last-child {
+    border-bottom: none;
+  }
+
+  .config-label {
+    font-weight: 500;
+  }
+
+  .config-desc {
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+  }
+
+  .health-indicator {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .health-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+  }
+
+  .health-dot.healthy {
+    background: var(--success-color);
+  }
+  .health-dot.warning {
+    background: var(--warning-color);
+  }
+  .health-dot.error {
+    background: var(--danger-color);
+  }
+
+  .action-card {
+    background: rgba(255, 255, 255, 0.02);
+    border-radius: 12px;
+    padding: 20px;
+    transition: all 0.3s ease;
+    cursor: pointer;
+  }
+
+  .action-card:hover {
+    background: rgba(99, 102, 241, 0.1);
+    transform: translateY(-2px);
+  }
+
+  .action-card i {
+    font-size: 2rem;
+    color: var(--primary-color);
+    margin-bottom: 12px;
+  }
+</style>
+{% endblock %} {% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h2 class="mb-1"><i class="bi bi-sliders me-2"></i>Admin Panel</h2>
+    <small class="text-secondary">System configuration and maintenance</small>
+  </div>
+</div>
+
+<!-- System Health -->
+<div class="admin-section">
+  <h5><i class="bi bi-heart-pulse me-2"></i>System Health</h5>
+  <div class="row">
+    <div class="col-md-3">
+      <div class="health-indicator">
+        <span class="health-dot healthy"></span>
+        <span>Database</span>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="health-indicator">
+        <span class="health-dot" id="health-scraper"></span>
+        <span>Scraper Engine</span>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="health-indicator">
+        <span class="health-dot" id="health-ssl"></span>
+        <span>SSL Status</span>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="health-indicator">
+        <span class="health-dot healthy"></span>
+        <span>Web Server</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Quick Actions -->
+<div class="admin-section">
+  <h5><i class="bi bi-lightning-charge me-2"></i>Quick Actions</h5>
+  <div class="row g-3">
+    <div class="col-md-3">
+      <div class="action-card text-center" onclick="clearCache()">
+        <i class="bi bi-trash3"></i>
+        <div class="fw-bold">Clear Cache</div>
+        <small class="text-secondary">Clear temporary files</small>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="action-card text-center" onclick="rebuildIndex()">
+        <i class="bi bi-database-gear"></i>
+        <div class="fw-bold">Rebuild Index</div>
+        <small class="text-secondary">Reindex all data</small>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="action-card text-center" onclick="backupData()">
+        <i class="bi bi-cloud-upload"></i>
+        <div class="fw-bold">Backup Data</div>
+        <small class="text-secondary">Create backup</small>
+      </div>
+    </div>
+    <div class="col-md-3">
+      <div class="action-card text-center" onclick="checkSSL()">
+        <i class="bi bi-shield-check"></i>
+        <div class="fw-bold">SSL Check</div>
+        <small class="text-secondary">Verify certificates</small>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Scraper Configuration -->
+<div class="admin-section">
+  <h5><i class="bi bi-gear me-2"></i>Scraper Configuration</h5>
+
+  <div class="config-item">
+    <div>
+      <div class="config-label">Request Timeout</div>
+      <div class="config-desc">Maximum time to wait for HTTP responses</div>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <input
+        type="number"
+        class="form-control"
+        style="width: 100px"
+        id="config-timeout"
+        value="30"
+      />
+      <span class="text-secondary">seconds</span>
+    </div>
+  </div>
+
+  <div class="config-item">
+    <div>
+      <div class="config-label">Max Retries</div>
+      <div class="config-desc">
+        Number of retry attempts for failed requests
+      </div>
+    </div>
+    <input
+      type="number"
+      class="form-control"
+      style="width: 100px"
+      id="config-retries"
+      value="3"
+    />
+  </div>
+
+  <div class="config-item">
+    <div>
+      <div class="config-label">Concurrent Requests</div>
+      <div class="config-desc">Maximum simultaneous HTTP connections</div>
+    </div>
+    <input
+      type="number"
+      class="form-control"
+      style="width: 100px"
+      id="config-concurrent"
+      value="10"
+    />
+  </div>
+
+  <div class="config-item">
+    <div>
+      <div class="config-label">Rate Limit Delay</div>
+      <div class="config-desc">Delay between requests to same domain</div>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <input
+        type="number"
+        class="form-control"
+        style="width: 100px"
+        id="config-delay"
+        value="1"
+        step="0.1"
+      />
+      <span class="text-secondary">seconds</span>
+    </div>
+  </div>
+
+  <div class="config-item">
+    <div>
+      <div class="config-label">SSL Verification</div>
+      <div class="config-desc">
+        Verify SSL certificates (disable for problematic sites)
+      </div>
+    </div>
+    <div class="form-check form-switch">
+      <input
+        class="form-check-input"
+        type="checkbox"
+        id="config-ssl-verify"
+        checked
+      />
+    </div>
+  </div>
+
+  <div class="config-item">
+    <div>
+      <div class="config-label">Auto-Retry on SSL Error</div>
+      <div class="config-desc">
+        Automatically retry with SSL disabled on certificate errors
+      </div>
+    </div>
+    <div class="form-check form-switch">
+      <input
+        class="form-check-input"
+        type="checkbox"
+        id="config-ssl-fallback"
+        checked
+      />
+    </div>
+  </div>
+
+  <div class="mt-3">
+    <button class="btn btn-primary" onclick="saveConfig()">
+      <i class="bi bi-save me-1"></i>Save Configuration
+    </button>
+  </div>
+</div>
+
+<!-- Pagination Settings -->
+<div class="admin-section">
+  <h5><i class="bi bi-list-nested me-2"></i>Pagination Settings</h5>
+
+  <div class="config-item">
+    <div>
+      <div class="config-label">Default Max Pages</div>
+      <div class="config-desc">
+        Default number of pages to scrape per source
+      </div>
+    </div>
+    <input
+      type="number"
+      class="form-control"
+      style="width: 100px"
+      id="config-max-pages"
+      value="3"
+    />
+  </div>
+
+  <div class="config-item">
+    <div>
+      <div class="config-label">Max Articles Per Source</div>
+      <div class="config-desc">
+        Maximum articles to collect from each source
+      </div>
+    </div>
+    <input
+      type="number"
+      class="form-control"
+      style="width: 100px"
+      id="config-max-articles"
+      value="100"
+    />
+  </div>
+
+  <div class="config-item">
+    <div>
+      <div class="config-label">Enable Full Scraping</div>
+      <div class="config-desc">
+        Scrape all available pages (may take longer)
+      </div>
+    </div>
+    <div class="form-check form-switch">
+      <input class="form-check-input" type="checkbox" id="config-full-scrape" />
+    </div>
+  </div>
+</div>
+
+<!-- Storage Settings -->
+<div class="admin-section">
+  <h5><i class="bi bi-hdd me-2"></i>Storage Settings</h5>
+
+  <div class="config-item">
+    <div>
+      <div class="config-label">Auto Backup</div>
+      <div class="config-desc">Automatically backup data after each scrape</div>
+    </div>
+    <div class="form-check form-switch">
+      <input
+        class="form-check-input"
+        type="checkbox"
+        id="config-auto-backup"
+        checked
+      />
+    </div>
+  </div>
+
+  <div class="config-item">
+    <div>
+      <div class="config-label">Backup Retention</div>
+      <div class="config-desc">Number of backup versions to keep</div>
+    </div>
+    <input
+      type="number"
+      class="form-control"
+      style="width: 100px"
+      id="config-backup-retention"
+      value="5"
+    />
+  </div>
+
+  <div class="config-item">
+    <div>
+      <div class="config-label">Image Download</div>
+      <div class="config-desc">Automatically download images from articles</div>
+    </div>
+    <div class="form-check form-switch">
+      <input
+        class="form-check-input"
+        type="checkbox"
+        id="config-download-images"
+      />
+    </div>
+  </div>
+
+  <div class="config-item">
+    <div>
+      <div class="config-label">Max Image Size</div>
+      <div class="config-desc">Skip images larger than this size</div>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <input
+        type="number"
+        class="form-control"
+        style="width: 100px"
+        id="config-max-image-size"
+        value="50"
+      />
+      <span class="text-secondary">MB</span>
+    </div>
+  </div>
+</div>
+
+<!-- Source Management -->
+<div class="admin-section">
+  <h5><i class="bi bi-globe me-2"></i>Source Management</h5>
+
+  <div class="table-responsive">
+    <table class="table table-hover">
+      <thead>
+        <tr>
+          <th>Source</th>
+          <th>Status</th>
+          <th>Last Scraped</th>
+          <th>Articles</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="source-table">
+        <!-- Populated via JavaScript -->
+      </tbody>
+    </table>
+  </div>
+
+  <button class="btn btn-outline-primary" onclick="addSource()">
+    <i class="bi bi-plus-lg me-1"></i>Add Source
+  </button>
+</div>
+
+<!-- Danger Zone -->
+<div class="admin-section danger-zone">
+  <h5><i class="bi bi-exclamation-triangle me-2"></i>Danger Zone</h5>
+
+  <div class="row g-3">
+    <div class="col-md-4">
+      <div class="card bg-transparent border-danger">
+        <div class="card-body">
+          <h6 class="text-danger">Clear All Data</h6>
+          <p class="small text-secondary mb-2">
+            Delete all scraped articles and images
+          </p>
+          <button
+            class="btn btn-outline-danger btn-sm"
+            onclick="confirmClearData()"
+          >
+            <i class="bi bi-trash"></i> Clear Data
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card bg-transparent border-warning">
+        <div class="card-body">
+          <h6 class="text-warning">Reset Configuration</h6>
+          <p class="small text-secondary mb-2">Restore default settings</p>
+          <button
+            class="btn btn-outline-warning btn-sm"
+            onclick="confirmResetConfig()"
+          >
+            <i class="bi bi-arrow-counterclockwise"></i> Reset
+          </button>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-4">
+      <div class="card bg-transparent border-info">
+        <div class="card-body">
+          <h6 class="text-info">Export Everything</h6>
+          <p class="small text-secondary mb-2">
+            Download complete data archive
+          </p>
+          <button class="btn btn-outline-info btn-sm" onclick="exportAll()">
+            <i class="bi bi-download"></i> Export
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Confirm Modal -->
+<div class="modal fade" id="confirmModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div
+      class="modal-content"
+      style="background: var(--card-bg); border: 1px solid var(--border-color)"
+    >
+      <div class="modal-header border-secondary">
+        <h5 class="modal-title" id="confirm-title">Confirm Action</h5>
+        <button
+          type="button"
+          class="btn-close btn-close-white"
+          data-bs-dismiss="modal"
+        ></button>
+      </div>
+      <div class="modal-body">
+        <p id="confirm-message"></p>
+        <div class="form-check">
+          <input
+            class="form-check-input"
+            type="checkbox"
+            id="confirm-checkbox"
+          />
+          <label class="form-check-label" for="confirm-checkbox">
+            I understand this action cannot be undone
+          </label>
+        </div>
+      </div>
+      <div class="modal-footer border-secondary">
+        <button
+          type="button"
+          class="btn btn-outline-secondary"
+          data-bs-dismiss="modal"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="btn btn-danger"
+          id="confirm-btn"
+          disabled
+          onclick="executeAction()"
+        >
+          Confirm
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %} {% block extra_js %}
+<script>
+  let pendingAction = null;
+
+  // Load initial data
+  document.addEventListener("DOMContentLoaded", () => {
+    loadSources();
+    loadConfig();
+    checkHealth();
+
+    // Enable confirm button when checkbox is checked
+    document
+      .getElementById("confirm-checkbox")
+      .addEventListener("change", (e) => {
+        document.getElementById("confirm-btn").disabled = !e.target.checked;
+      });
+  });
+
+  async function loadSources() {
+    try {
+      const response = await fetch("/api/v1/sources");
+      const sources = await response.json();
+
+      const tbody = document.getElementById("source-table");
+      tbody.innerHTML = sources
+        .map(
+          (source) => `
+                <tr>
+                    <td>
+                        <strong>${source.name}</strong>
+                        <br><small class="text-secondary">${source.list_url?.substring(
+                          0,
+                          40
+                        )}...</small>
+                    </td>
+                    <td>
+                        ${
+                          source.enabled
+                            ? '<span class="badge bg-success">Active</span>'
+                            : '<span class="badge bg-secondary">Disabled</span>'
+                        }
+                    </td>
+                    <td class="text-secondary">${
+                      source.last_scraped || "Never"
+                    }</td>
+                    <td>${source.article_count || 0}</td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-primary me-1" onclick="editSource('${
+                          source.id
+                        }')">
+                            <i class="bi bi-pencil"></i>
+                        </button>
+                        <button class="btn btn-sm btn-outline-${
+                          source.enabled ? "warning" : "success"
+                        }" onclick="toggleSource('${source.id}')">
+                            <i class="bi bi-${
+                              source.enabled ? "pause" : "play"
+                            }"></i>
+                        </button>
+                    </td>
+                </tr>
+            `
+        )
+        .join("");
+    } catch (error) {
+      console.error("Failed to load sources:", error);
+    }
+  }
+
+  async function loadConfig() {
+    try {
+      const response = await fetch("/api/v1/config");
+      const config = await response.json();
+
+      // Populate form fields
+      document.getElementById("config-timeout").value =
+        config.request_timeout || 30;
+      document.getElementById("config-retries").value = config.max_retries || 3;
+      document.getElementById("config-concurrent").value =
+        config.max_concurrent_requests || 10;
+      document.getElementById("config-delay").value =
+        config.rate_limit_delay || 1;
+      document.getElementById("config-ssl-verify").checked =
+        config.ssl_verify !== false;
+      document.getElementById("config-ssl-fallback").checked =
+        config.ssl_fallback !== false;
+      document.getElementById("config-max-pages").value =
+        config.default_max_pages || 3;
+      document.getElementById("config-max-articles").value =
+        config.max_articles_per_source || 100;
+      document.getElementById("config-full-scrape").checked =
+        config.full_scrape || false;
+      document.getElementById("config-auto-backup").checked =
+        config.auto_backup !== false;
+      document.getElementById("config-backup-retention").value =
+        config.backup_retention || 5;
+      document.getElementById("config-download-images").checked =
+        config.download_images || false;
+      document.getElementById("config-max-image-size").value =
+        config.max_image_size || 50;
+    } catch (error) {
+      console.error("Failed to load config:", error);
+    }
+  }
+
+  async function saveConfig() {
+    const config = {
+      request_timeout: parseInt(
+        document.getElementById("config-timeout").value
+      ),
+      max_retries: parseInt(document.getElementById("config-retries").value),
+      max_concurrent_requests: parseInt(
+        document.getElementById("config-concurrent").value
+      ),
+      rate_limit_delay: parseFloat(
+        document.getElementById("config-delay").value
+      ),
+      ssl_verify: document.getElementById("config-ssl-verify").checked,
+      ssl_fallback: document.getElementById("config-ssl-fallback").checked,
+      default_max_pages: parseInt(
+        document.getElementById("config-max-pages").value
+      ),
+      max_articles_per_source: parseInt(
+        document.getElementById("config-max-articles").value
+      ),
+      full_scrape: document.getElementById("config-full-scrape").checked,
+      auto_backup: document.getElementById("config-auto-backup").checked,
+      backup_retention: parseInt(
+        document.getElementById("config-backup-retention").value
+      ),
+      download_images: document.getElementById("config-download-images")
+        .checked,
+      max_image_size: parseInt(
+        document.getElementById("config-max-image-size").value
+      ),
+    };
+
+    showLoader();
+    try {
+      const response = await fetch("/api/v1/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(config),
+      });
+
+      if (response.ok) {
+        showToast("Configuration saved", "success");
+      } else {
+        showToast("Failed to save configuration", "error");
+      }
+    } catch (error) {
+      showToast("Failed to save configuration", "error");
+    }
+    hideLoader();
+  }
+
+  async function checkHealth() {
+    try {
+      const response = await fetch("/api/v1/health");
+      const health = await response.json();
+
+      document.getElementById("health-scraper").className =
+        "health-dot " +
+        (health.scraper === "healthy"
+          ? "healthy"
+          : health.scraper === "warning"
+          ? "warning"
+          : "error");
+      document.getElementById("health-ssl").className =
+        "health-dot " +
+        (health.ssl === "healthy"
+          ? "healthy"
+          : health.ssl === "warning"
+          ? "warning"
+          : "error");
+    } catch (error) {
+      document.getElementById("health-scraper").className = "health-dot error";
+      document.getElementById("health-ssl").className = "health-dot error";
+    }
+  }
+
+  // Quick actions
+  async function clearCache() {
+    showLoader();
+    try {
+      await fetch("/api/v1/admin/clear-cache", { method: "POST" });
+      showToast("Cache cleared", "success");
+    } catch (error) {
+      showToast("Failed to clear cache", "error");
+    }
+    hideLoader();
+  }
+
+  async function rebuildIndex() {
+    showLoader();
+    try {
+      await fetch("/api/v1/admin/rebuild-index", { method: "POST" });
+      showToast("Index rebuild started", "success");
+    } catch (error) {
+      showToast("Failed to rebuild index", "error");
+    }
+    hideLoader();
+  }
+
+  async function backupData() {
+    showLoader();
+    try {
+      const response = await fetch("/api/v1/admin/backup", { method: "POST" });
+      const data = await response.json();
+      showToast(`Backup created: ${data.filename}`, "success");
+    } catch (error) {
+      showToast("Failed to create backup", "error");
+    }
+    hideLoader();
+  }
+
+  function checkSSL() {
+    window.location.href = "/ssl-health";
+  }
+
+  // Source management
+  function addSource() {
+    window.location.href = "/sources?action=add";
+  }
+
+  function editSource(id) {
+    window.location.href = `/sources/${id}/edit`;
+  }
+
+  async function toggleSource(id) {
+    try {
+      await fetch(`/api/v1/sources/${id}/toggle`, { method: "POST" });
+      loadSources();
+      showToast("Source status updated", "success");
+    } catch (error) {
+      showToast("Failed to update source", "error");
+    }
+  }
+
+  // Danger zone
+  function confirmClearData() {
+    pendingAction = "clearData";
+    document.getElementById("confirm-title").textContent = "Clear All Data";
+    document.getElementById("confirm-message").textContent =
+      "This will permanently delete all scraped articles, images, and reports. This action cannot be undone.";
+    document.getElementById("confirm-checkbox").checked = false;
+    document.getElementById("confirm-btn").disabled = true;
+    new bootstrap.Modal(document.getElementById("confirmModal")).show();
+  }
+
+  function confirmResetConfig() {
+    pendingAction = "resetConfig";
+    document.getElementById("confirm-title").textContent =
+      "Reset Configuration";
+    document.getElementById("confirm-message").textContent =
+      "This will reset all settings to their default values.";
+    document.getElementById("confirm-checkbox").checked = false;
+    document.getElementById("confirm-btn").disabled = true;
+    new bootstrap.Modal(document.getElementById("confirmModal")).show();
+  }
+
+  async function executeAction() {
+    bootstrap.Modal.getInstance(document.getElementById("confirmModal")).hide();
+    showLoader();
+
+    try {
+      if (pendingAction === "clearData") {
+        await fetch("/api/v1/admin/clear-data", { method: "DELETE" });
+        showToast("All data cleared", "success");
+      } else if (pendingAction === "resetConfig") {
+        await fetch("/api/v1/admin/reset-config", { method: "POST" });
+        showToast("Configuration reset", "success");
+        loadConfig();
+      }
+    } catch (error) {
+      showToast("Action failed", "error");
+    }
+
+    hideLoader();
+    pendingAction = null;
+  }
+
+  async function exportAll() {
+    showLoader();
+    try {
+      const response = await fetch(
+        "/api/v1/export?format=json&type=all&include_content=true"
+      );
+      const blob = await response.blob();
+
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `xenodata_full_export_${
+        new Date().toISOString().split("T")[0]
+      }.json`;
+      a.click();
+
+      showToast("Export downloaded", "success");
+    } catch (error) {
+      showToast("Export failed", "error");
+    }
+    hideLoader();
+  }
+</script>
+{% endblock %}
