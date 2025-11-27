@@ -9,7 +9,6 @@ import logging
 import os
 import smtplib
 import sqlite3
-import threading
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field, asdict
 from datetime import datetime, timedelta
@@ -21,7 +20,7 @@ from typing import Optional, List, Dict, Any, Callable
 from urllib.request import Request, urlopen
 from urllib.error import URLError
 
-from config import DATABASES_DIR, LOG_DIR
+from config import DATABASES_DIR, LOGS_DIR
 
 logger = logging.getLogger(__name__)
 
@@ -189,7 +188,7 @@ class NotificationChannel(ABC):
 class EmailChannel(NotificationChannel):
     """Email notification channel."""
 
-    def __init__(self, config: Dict[str, Any] = None):
+    def __init__(self, config: Optional[Dict[str, Any]] = None):
         self.config = config or NOTIFICATION_SETTINGS["email"]
 
     @property
@@ -332,7 +331,7 @@ Time: {notification.timestamp}
 class SlackChannel(NotificationChannel):
     """Slack webhook notification channel."""
 
-    def __init__(self, config: Dict[str, Any] = None):
+    def __init__(self, config: Optional[Dict[str, Any]] = None):
         self.config = config or NOTIFICATION_SETTINGS["slack"]
 
     @property
@@ -453,7 +452,7 @@ class SlackChannel(NotificationChannel):
 class DiscordChannel(NotificationChannel):
     """Discord webhook notification channel."""
 
-    def __init__(self, config: Dict[str, Any] = None):
+    def __init__(self, config: Optional[Dict[str, Any]] = None):
         self.config = config or NOTIFICATION_SETTINGS["discord"]
 
     @property
@@ -553,7 +552,7 @@ class DiscordChannel(NotificationChannel):
 class TelegramChannel(NotificationChannel):
     """Telegram bot notification channel."""
 
-    def __init__(self, config: Dict[str, Any] = None):
+    def __init__(self, config: Optional[Dict[str, Any]] = None):
         self.config = config or NOTIFICATION_SETTINGS["telegram"]
 
     @property
@@ -972,7 +971,7 @@ class NotificationManager:
         """Remove a listener."""
         if event in self._listeners:
             self._listeners[event] = [
-                l for l in self._listeners[event] if l != callback
+                listener for listener in self._listeners[event] if listener != callback
             ]
 
     # Convenience methods for common notifications
@@ -1159,7 +1158,7 @@ def notify(
     priority: NotificationPriority = NotificationPriority.NORMAL,
     source: Optional[str] = None,
     url: Optional[str] = None,
-    data: Dict[str, Any] = None,
+    data: Optional[Dict[str, Any]] = None,
 ) -> bool:
     """Convenience function to send a notification."""
     manager = get_notification_manager()

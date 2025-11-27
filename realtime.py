@@ -4,14 +4,12 @@ XENODATA SCRAPER - Real-Time Monitoring System
 WebSocket-based real-time updates for scraping progress, stats, and alerts.
 """
 
-import asyncio
-import json
 import logging
 import threading
 import time
 from collections import defaultdict
 from dataclasses import dataclass, field, asdict
-from datetime import datetime, timedelta
+from datetime import datetime
 from enum import Enum
 from typing import Optional, Dict, List, Any, Callable, Set
 from queue import Queue
@@ -439,7 +437,7 @@ class RealtimeWebSocket:
         self.socketio = socketio
         self.event_manager = event_manager
         self.connected_clients: Set[str] = set()
-        self._stats_task = None
+        self._stats_task: Optional[threading.Thread] = None
 
         # Register event handlers
         self._setup_socketio_handlers()
@@ -566,8 +564,9 @@ class RealtimeWebSocket:
                     logger.error(f"Stats broadcast error: {e}")
                     time.sleep(interval)
 
-        self._stats_task = threading.Thread(target=broadcast_stats, daemon=True)
-        self._stats_task.start()
+        task = threading.Thread(target=broadcast_stats, daemon=True)
+        self._stats_task = task
+        task.start()
 
     def broadcast(self, event_type: str, data: Dict[str, Any]):
         """Broadcast a message to all connected clients."""

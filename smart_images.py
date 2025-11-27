@@ -7,7 +7,6 @@ AI categorization, OCR support, duplicate detection using perceptual hashing.
 import hashlib
 import io
 import logging
-import os
 import sqlite3
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -15,7 +14,6 @@ from enum import Enum
 from pathlib import Path
 from typing import Optional, List, Dict, Any, Tuple, Set
 from urllib.parse import urlparse
-import struct
 import math
 
 logger = logging.getLogger(__name__)

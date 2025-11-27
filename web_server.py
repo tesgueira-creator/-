@@ -13,12 +13,10 @@ Extended Features (v3.0):
 - Browser automation integration
 """
 
-import json
 import logging
 import threading
 from datetime import datetime
 from functools import wraps
-from pathlib import Path
 from typing import Optional, Dict, Any, List
 
 from flask import (
@@ -26,11 +24,7 @@ from flask import (
     render_template,
     jsonify,
     request,
-    redirect,
-    url_for,
     send_from_directory,
-    Response,
-    g,
 )
 from flask_socketio import SocketIO, emit
 
@@ -45,7 +39,7 @@ except ImportError:
     SEARCH_AVAILABLE = False
 
 try:
-    from realtime import RealtimeWebSocket, get_realtime_manager
+    from realtime import RealtimeWebSocket, get_event_manager
 
     REALTIME_AVAILABLE = True
 except ImportError:
@@ -164,7 +158,9 @@ class ScraperState:
         # Emit to websocket
         socketio.emit("log", entry)
 
-    def update_progress(self, current: int, total: int, task: str = None):
+    def update_progress(
+        self, current: int, total: int, task: Optional[str] = None
+    ) -> None:
         self.progress = current
         self.total = total
         if task:
@@ -1792,21 +1788,25 @@ def data_files(filename):
 # =============================================================================
 
 
-def run_server(host: str = None, port: int = None, debug: bool = None):
+def run_server(
+    host: Optional[str] = None, port: Optional[int] = None, debug: Optional[bool] = None
+) -> None:
     """Run the web server."""
-    host = host or config.WEB_SERVER_HOST
-    port = port or config.WEB_SERVER_PORT
-    debug = debug if debug is not None else config.WEB_SERVER_DEBUG
+    _host = host or config.WEB_SERVER_HOST
+    _port = port or config.WEB_SERVER_PORT
+    _debug = debug if debug is not None else config.WEB_SERVER_DEBUG
 
-    logger.info(f"Starting web server at http://{host}:{port}")
+    logger.info(f"Starting web server at http://{_host}:{_port}")
 
     if config.WEBSOCKET_ENABLED:
-        socketio.run(app, host=host, port=port, debug=debug)
+        socketio.run(app, host=_host, port=_port, debug=_debug)
     else:
-        app.run(host=host, port=port, debug=debug)
+        app.run(host=_host, port=_port, debug=_debug)
 
 
-def run_server_background(host: str = None, port: int = None) -> threading.Thread:
+def run_server_background(
+    host: Optional[str] = None, port: Optional[int] = None
+) -> threading.Thread:
     """Run web server in background thread."""
     thread = threading.Thread(
         target=run_server,

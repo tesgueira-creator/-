@@ -158,14 +158,14 @@ class ArticleQualityScorer:
         "uniqueness": 0.20,
     }
 
-    def __init__(self, known_hashes: set = None):
+    def __init__(self, known_hashes: Optional[set] = None):
         self.known_hashes = known_hashes or set()
 
     def score(self, article: ArticleData) -> QualityScore:
         """Score an article."""
-        issues = []
-        warnings = []
-        suggestions = []
+        issues: List[str] = []
+        warnings: List[str] = []
+        suggestions: List[str] = []
 
         # Score components
         completeness = self._score_completeness(article, issues, warnings, suggestions)
@@ -487,9 +487,9 @@ class UFOReportQualityScorer:
 
     def score(self, report: UFOReportData) -> QualityScore:
         """Score a UFO report."""
-        issues = []
-        warnings = []
-        suggestions = []
+        issues: List[str] = []
+        warnings: List[str] = []
+        suggestions: List[str] = []
 
         completeness = self._score_completeness(report, issues, warnings, suggestions)
         detail = self._score_detail(report, issues, warnings, suggestions)
@@ -796,7 +796,7 @@ class ImageQualityScorer:
 class QualityManager:
     """Central quality management system."""
 
-    def __init__(self, db_path: Path = None):
+    def __init__(self, db_path: Optional[Path] = None):
         self.db_path = db_path or QUALITY_DB_PATH
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -953,7 +953,9 @@ class QualityManager:
             scored_at=row["scored_at"],
         )
 
-    def get_quality_stats(self, content_type: ContentType = None) -> Dict[str, Any]:
+    def get_quality_stats(
+        self, content_type: Optional[ContentType] = None
+    ) -> Dict[str, Any]:
         """Get quality statistics."""
         conn = self._get_connection()
         cursor = conn.cursor()
@@ -1013,7 +1015,10 @@ class QualityManager:
         }
 
     def get_low_quality_content(
-        self, content_type: ContentType = None, threshold: float = 50, limit: int = 100
+        self,
+        content_type: Optional[ContentType] = None,
+        threshold: float = 50,
+        limit: int = 100,
     ) -> List[QualityScore]:
         """Get content with low quality scores."""
         import json

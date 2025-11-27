@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 import hashlib
 
-from config import DATABASES_DIR, DATA_DIR
+from config import DATABASES_DIR
 
 logger = logging.getLogger(__name__)
 
@@ -348,7 +348,7 @@ class SearchEngine:
 
     def reindex_all(self) -> Tuple[int, int]:
         """Reindex all articles from main database."""
-        from storage import get_all_articles
+        from storage import get_recent_articles
 
         # Clear existing index
         conn = self._get_connection()
@@ -357,8 +357,8 @@ class SearchEngine:
         conn.commit()
         conn.close()
 
-        # Get all articles and reindex
-        articles = get_all_articles()
+        # Get articles and reindex (get a large batch)
+        articles = get_recent_articles(limit=10000)
         return self.index_articles(articles)
 
     def search(
@@ -401,8 +401,8 @@ class SearchEngine:
         fts_query = self._build_fts_query(query, field)
 
         # Build WHERE clause for filters
-        where_clauses = []
-        params = []
+        where_clauses: List[str] = []
+        params: List[Any] = []
 
         if filters.source:
             where_clauses.append("a.source_name = ?")
@@ -602,7 +602,12 @@ class SearchEngine:
         params: List,
     ) -> Dict[str, Dict[str, int]]:
         """Get facet counts for filters."""
-        facets = {"sources": {}, "categories": {}, "domains": {}, "date_ranges": {}}
+        facets: Dict[str, Dict[str, int]] = {
+            "sources": {},
+            "categories": {},
+            "domains": {},
+            "date_ranges": {},
+        }
 
         try:
             # Source facets
@@ -705,7 +710,7 @@ class SearchEngine:
 
     def _get_suggestions(self, cursor: sqlite3.Cursor, query: str) -> List[str]:
         """Get search suggestions based on query."""
-        suggestions = []
+        suggestions: List[str] = []
 
         if not query or len(query) < 2:
             return suggestions
