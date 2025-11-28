@@ -6,9 +6,8 @@ Defines all data structures, enums, and type hints for the system.
 
 from dataclasses import dataclass, field
 from datetime import datetime
-from enum import Enum, auto
+from enum import Enum
 from typing import Optional, List, Dict, Any
-import json
 
 
 class SourceType(Enum):

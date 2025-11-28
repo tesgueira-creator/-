@@ -65,7 +65,7 @@
 <div class="row g-4" id="articlesGrid">
     {% for article in articles %}
     <div class="col-md-6 col-lg-4">
-        <div class="card h-100 article-card" data-id="{{ article.id }}">
+        <div class="card h-100 article-card" data-id="{{ article.id }}" data-url="{{ article.url }}">
             {% if article.image %}
             <img src="{{ article.image }}" class="card-img-top" alt="{{ article.title }}" 
                  style="height: 160px; object-fit: cover;" loading="lazy"
@@ -206,6 +206,16 @@
 
 {% block extra_js %}
 <script>
+    // Utility: escape HTML
+    function escapeHtml(text) {
+        if (!text && text !== 0) return '';
+        return String(text)
+            .replaceAll('&', '&amp;')
+            .replaceAll('<', '&lt;')
+            .replaceAll('>', '&gt;')
+            .replaceAll('"', '&quot;')
+            .replaceAll("'", '&#39;');
+    }
     // Article card click handler
     document.querySelectorAll('.article-card').forEach(card => {
         card.addEventListener('click', async (e) => {
@@ -228,6 +238,14 @@
             }
             
             hideLoader();
+        });
+        card.addEventListener('dblclick', (e) => {
+            // Ignore double-clicks on links
+            if (e.target.closest('a')) return;
+            const url = card.dataset.url;
+            if (url) {
+                openRunMenu(url);
+            }
         });
     });
     
@@ -265,6 +283,84 @@
         }
         
         document.getElementById('articleModalBody').innerHTML = content;
+
+        // Add Related Articles container
+        const relatedContainer = document.createElement('div');
+        relatedContainer.className = 'mt-4';
+        relatedContainer.id = 'relatedArticlesContainer';
+        relatedContainer.innerHTML = `\n            <hr />\n            <h5 class="mb-2">Related Articles</h5>\n            <div id="relatedArticlesList">Loading related articles...</div>`;
+        document.getElementById('articleModalBody').appendChild(relatedContainer);
+
+        // Fetch and render related articles asynchronously
+        (async () => {
+            try {
+                const recsResp = await fetch('/api/v1/analysis/related', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                        // Add 'X-API-Key' header if your server requires it
+                    },
+                    body: JSON.stringify({ article_id: article.id, top_n: 5, min_similarity: 0.01 }),
+                });
+
+                const container = document.getElementById('relatedArticlesList');
+                if (!recsResp.ok) {
+                    container.innerHTML = '<p class="text-secondary">Could not load related articles.</p>';
+                    return;
+                }
+                const data = await recsResp.json();
+                if (!data || !data.related || data.related.length === 0) {
+                    container.innerHTML = '<p class="text-secondary">No related articles found.</p>';
+                    return;
+                }
+
+                // Use embedded metadata from the /analysis/related response
+                const items = data.related.slice(0, 5).map(r => ({
+                    article: {
+                        id: r.id,
+                        title: r.title,
+                        url: r.url,
+                        source: r.source,
+                        content: r.snippet,
+                    },
+                    score: r.score
+                }));
+
+                if (!items.length) {
+                    container.innerHTML = '<p class="text-secondary">No related articles found.</p>';
+                    return;
+                }
+
+                let html = '<ul class="list-group">';
+                for (const item of items) {
+                    html += `<li class="list-group-item d-flex justify-content-between align-items-start">`;
+                    // Thumbnail
+                    if (item.article.thumbnail) {
+                        html += `<img src="${item.article.thumbnail}" alt="thumb" class="rounded me-2" style="width:48px;height:48px;object-fit:cover;">`;
+                    }
+                    html += `<div class="ms-2 me-auto">`;
+                    html += `<div class="fw-bold"><a href="${item.article.url}" target="_blank">${escapeHtml(item.article.title || item.article.url)}</a></div>`;
+                    html += `<small class="text-secondary">${item.article.source || ''} &middot; ${item.article.published || item.article.scraped_at || ''}</small>`;
+                    // Tags
+                    if (item.article.tags && item.article.tags.length) {
+                        html += '<div class="mt-1">';
+                        item.article.tags.slice(0, 4).forEach(t => {
+                            html += `<span class="badge bg-outline-secondary me-1">${escapeHtml(t)}</span>`;
+                        });
+                        html += '</div>';
+                    }
+                    html += `</div>`;
+                    html += `<span class="badge bg-light text-dark">${(item.score || 0).toFixed(2)}</span>`;
+                    html += `</li>`;
+                }
+                html += '</ul>';
+                container.innerHTML = html;
+            } catch (err) {
+                const container = document.getElementById('relatedArticlesList');
+                if (container) container.innerHTML = '<p class="text-secondary">Error loading related articles.</p>';
+                console.error('Error fetching related articles', err);
+            }
+        })();
         
         new bootstrap.Modal(document.getElementById('articleModal')).show();
     }

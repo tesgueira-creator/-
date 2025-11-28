@@ -1,226 +1,328 @@
-{% extends "base.html" %}
-
-{% block title %}Sources - XENODATA Scraper{% endblock %}
-
-{% block content %}
+{% extends "base.html" %} {% block title %}Sources - XENODATA Scraper{% endblock
+%} {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
-    <h2><i class="bi bi-globe"></i> Source Management</h2>
-    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addSourceModal">
-        <i class="bi bi-plus-lg"></i> Add Source
-    </button>
+  <h2><i class="bi bi-globe"></i> Source Management</h2>
+  <button
+    class="btn btn-primary"
+    data-bs-toggle="modal"
+    data-bs-target="#addSourceModal"
+  >
+    <i class="bi bi-plus-lg"></i> Add Source
+  </button>
 </div>
 
 <div class="card">
-    <div class="card-body p-0">
-        <table class="table table-hover mb-0">
-            <thead>
-                <tr>
-                    <th>Status</th>
-                    <th>Name</th>
-                    <th>Domain</th>
-                    <th>Type</th>
-                    <th>Max Pages</th>
-                    <th>Last Scraped</th>
-                    <th>Actions</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for source in sources %}
-                <tr>
-                    <td>
-                        {% if source.enabled %}
-                        <span class="badge bg-success"><i class="bi bi-check-circle"></i> Active</span>
-                        {% else %}
-                        <span class="badge bg-secondary"><i class="bi bi-x-circle"></i> Disabled</span>
-                        {% endif %}
-                    </td>
-                    <td><strong>{{ source.name }}</strong></td>
-                    <td><a href="{{ source.list_url }}" target="_blank" class="text-info">{{ source.domain }}</a></td>
-                    <td><span class="badge bg-primary">{{ source.get('source_type', 'news_site') }}</span></td>
-                    <td>{{ source.max_pages }}</td>
-                    <td>{{ format_datetime(source.get('last_scraped', '')) or 'Never' }}</td>
-                    <td>
-                        <button class="btn btn-sm btn-outline-primary" onclick="testSource('{{ source.list_url }}')">
-                            <i class="bi bi-play"></i> Test
-                        </button>
-                        <button class="btn btn-sm btn-outline-secondary" onclick="editSource('{{ source.name }}')">
-                            <i class="bi bi-pencil"></i>
-                        </button>
-                        <button class="btn btn-sm btn-outline-danger" onclick="toggleSource('{{ source.name }}')">
-                            <i class="bi bi-power"></i>
-                        </button>
-                    </td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
+  <div class="card-body p-0">
+    <table class="table table-hover mb-0">
+      <thead>
+        <tr data-url="{{ source.list_url }}">
+          <th>Status</th>
+          <th>Name</th>
+          <th>Domain</th>
+          <th>Type</th>
+          <th>Max Pages</th>
+          <th>Last Scraped</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for source in sources %}
+        <tr>
+          <td>
+            {% if source.enabled %}
+            <span class="badge bg-success"
+              ><i class="bi bi-check-circle"></i> Active</span
+            >
+            {% else %}
+            <span class="badge bg-secondary"
+              ><i class="bi bi-x-circle"></i> Disabled</span
+            >
+            {% endif %}
+          </td>
+          <td><strong>{{ source.name }}</strong></td>
+          <td>
+            <a href="{{ source.list_url }}" target="_blank" class="text-info"
+              >{{ source.domain }}</a
+            >
+          </td>
+          <td>
+            <span class="badge bg-primary"
+              >{{ source.get('source_type', 'news_site') }}</span
+            >
+          </td>
+          <td>{{ source.max_pages }}</td>
+          <td>
+            {{ format_datetime(source.get('last_scraped', '')) or 'Never' }}
+          </td>
+          <td>
+            <button
+              class="btn btn-sm btn-outline-primary"
+              onclick="testSource('{{ source.list_url }}')"
+            >
+              <i class="bi bi-play"></i> Test
+            </button>
+            <button
+              class="btn btn-sm btn-outline-secondary"
+              onclick="editSource('{{ source.name }}')"
+            >
+              <i class="bi bi-pencil"></i>
+            </button>
+            <button
+              class="btn btn-sm btn-outline-danger"
+              onclick="toggleSource('{{ source.name }}')"
+            >
+              <i class="bi bi-power"></i>
+            </button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </div>
 
 <!-- UFO Sources Section -->
 <h3 class="mt-5 mb-3"><i class="bi bi-stars"></i> UFO Report Sources</h3>
 <div class="row">
-    <div class="col-md-6">
-        <div class="card">
-            <div class="card-body">
-                <div class="d-flex align-items-center mb-3">
-                    <img src="https://www.mufon.com/favicon.ico" width="32" class="me-3" onerror="this.style.display='none'">
-                    <div>
-                        <h5 class="mb-0">MUFON</h5>
-                        <small class="text-secondary">Mutual UFO Network</small>
-                    </div>
-                    <span class="badge bg-success ms-auto">Active</span>
-                </div>
-                <p class="text-secondary">Last 20 public sighting reports from the MUFON Case Management System.</p>
-                <a href="https://mufoncms.com/last_20_public.html" target="_blank" class="btn btn-outline-primary btn-sm">
-                    <i class="bi bi-box-arrow-up-right"></i> Visit Source
-                </a>
-                <button class="btn btn-primary btn-sm" onclick="scrapeSource('mufon')">
-                    <i class="bi bi-download"></i> Scrape Now
-                </button>
-            </div>
+  <div class="col-md-6">
+    <div class="card">
+      <div class="card-body">
+        <div class="d-flex align-items-center mb-3">
+          <img
+            src="https://www.mufon.com/favicon.ico"
+            width="32"
+            class="me-3"
+            onerror="this.style.display='none'"
+          />
+          <div>
+            <h5 class="mb-0">MUFON</h5>
+            <small class="text-secondary">Mutual UFO Network</small>
+          </div>
+          <span class="badge bg-success ms-auto">Active</span>
         </div>
+        <p class="text-secondary">
+          Last 20 public sighting reports from the MUFON Case Management System.
+        </p>
+        <a
+          href="https://mufoncms.com/last_20_public.html"
+          target="_blank"
+          class="btn btn-outline-primary btn-sm"
+        >
+          <i class="bi bi-box-arrow-up-right"></i> Visit Source
+        </a>
+        <button class="btn btn-primary btn-sm" onclick="scrapeSource('mufon')">
+          <i class="bi bi-download"></i> Scrape Now
+        </button>
+      </div>
     </div>
-    <div class="col-md-6">
-        <div class="card">
-            <div class="card-body">
-                <div class="d-flex align-items-center mb-3">
-                    <img src="https://nuforc.org/favicon.ico" width="32" class="me-3" onerror="this.style.display='none'">
-                    <div>
-                        <h5 class="mb-0">NUFORC</h5>
-                        <small class="text-secondary">National UFO Reporting Center</small>
-                    </div>
-                    <span class="badge bg-success ms-auto">Active</span>
-                </div>
-                <p class="text-secondary">Highlighted UFO sighting reports from the National UFO Reporting Center.</p>
-                <a href="https://nuforc.org/subndx/?id=highlights" target="_blank" class="btn btn-outline-primary btn-sm">
-                    <i class="bi bi-box-arrow-up-right"></i> Visit Source
-                </a>
-                <button class="btn btn-primary btn-sm" onclick="scrapeSource('nuforc')">
-                    <i class="bi bi-download"></i> Scrape Now
-                </button>
-            </div>
+  </div>
+  <div class="col-md-6">
+    <div class="card">
+      <div class="card-body">
+        <div class="d-flex align-items-center mb-3">
+          <img
+            src="https://nuforc.org/favicon.ico"
+            width="32"
+            class="me-3"
+            onerror="this.style.display='none'"
+          />
+          <div>
+            <h5 class="mb-0">NUFORC</h5>
+            <small class="text-secondary">National UFO Reporting Center</small>
+          </div>
+          <span class="badge bg-success ms-auto">Active</span>
         </div>
+        <p class="text-secondary">
+          Highlighted UFO sighting reports from the National UFO Reporting
+          Center.
+        </p>
+        <a
+          href="https://nuforc.org/subndx/?id=highlights"
+          target="_blank"
+          class="btn btn-outline-primary btn-sm"
+        >
+          <i class="bi bi-box-arrow-up-right"></i> Visit Source
+        </a>
+        <button class="btn btn-primary btn-sm" onclick="scrapeSource('nuforc')">
+          <i class="bi bi-download"></i> Scrape Now
+        </button>
+      </div>
     </div>
+  </div>
 </div>
 
 <!-- Add Source Modal -->
 <div class="modal fade" id="addSourceModal" tabindex="-1">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content" style="background: var(--card-bg);">
-            <div class="modal-header border-0">
-                <h5 class="modal-title">Add New Source</h5>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content" style="background: var(--card-bg)">
+      <div class="modal-header border-0">
+        <h5 class="modal-title">Add New Source</h5>
+        <button
+          type="button"
+          class="btn-close btn-close-white"
+          data-bs-dismiss="modal"
+        ></button>
+      </div>
+      <div class="modal-body">
+        <form id="add-source-form">
+          <div class="row">
+            <div class="col-md-6 mb-3">
+              <label class="form-label">Source Name</label>
+              <input
+                type="text"
+                class="form-control bg-dark text-white border-secondary"
+                name="name"
+                placeholder="e.g., Mysterious Universe"
+                required
+              />
             </div>
-            <div class="modal-body">
-                <form id="add-source-form">
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">Source Name</label>
-                            <input type="text" class="form-control bg-dark text-white border-secondary" 
-                                   name="name" placeholder="e.g., Mysterious Universe" required>
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">Domain</label>
-                            <input type="text" class="form-control bg-dark text-white border-secondary" 
-                                   name="domain" placeholder="e.g., mysteriousuniverse.org">
-                        </div>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label">List URL</label>
-                        <input type="url" class="form-control bg-dark text-white border-secondary" 
-                               name="list_url" placeholder="https://example.com/news" required>
-                    </div>
-                    <div class="row">
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">Article Link Selector (CSS)</label>
-                            <input type="text" class="form-control bg-dark text-white border-secondary" 
-                                   name="article_link_selector" placeholder="article h2 a, .post-title a">
-                        </div>
-                        <div class="col-md-6 mb-3">
-                            <label class="form-label">Next Page Selector (CSS)</label>
-                            <input type="text" class="form-control bg-dark text-white border-secondary" 
-                                   name="next_page_selector" placeholder=".pagination .next a">
-                        </div>
-                    </div>
-                    <div class="row">
-                        <div class="col-md-4 mb-3">
-                            <label class="form-label">Max Pages</label>
-                            <input type="number" class="form-control bg-dark text-white border-secondary" 
-                                   name="max_pages" value="3" min="1" max="20">
-                        </div>
-                        <div class="col-md-4 mb-3">
-                            <label class="form-label">Source Type</label>
-                            <select class="form-select bg-dark text-white border-secondary" name="source_type">
-                                <option value="news_site">News Site</option>
-                                <option value="ufo_report">UFO Reports</option>
-                                <option value="rss_feed">RSS Feed</option>
-                                <option value="image_gallery">Image Gallery</option>
-                            </select>
-                        </div>
-                        <div class="col-md-4 mb-3">
-                            <label class="form-label">Status</label>
-                            <div class="form-check form-switch mt-2">
-                                <input class="form-check-input" type="checkbox" name="enabled" checked>
-                                <label class="form-check-label">Enabled</label>
-                            </div>
-                        </div>
-                    </div>
-                </form>
+            <div class="col-md-6 mb-3">
+              <label class="form-label">Domain</label>
+              <input
+                type="text"
+                class="form-control bg-dark text-white border-secondary"
+                name="domain"
+                placeholder="e.g., mysteriousuniverse.org"
+              />
             </div>
-            <div class="modal-footer border-0">
-                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-primary" onclick="addSource()">
-                    <i class="bi bi-plus-lg"></i> Add Source
-                </button>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">List URL</label>
+            <input
+              type="url"
+              class="form-control bg-dark text-white border-secondary"
+              name="list_url"
+              placeholder="https://example.com/news"
+              required
+            />
+          </div>
+          <div class="row">
+            <div class="col-md-6 mb-3">
+              <label class="form-label">Article Link Selector (CSS)</label>
+              <input
+                type="text"
+                class="form-control bg-dark text-white border-secondary"
+                name="article_link_selector"
+                placeholder="article h2 a, .post-title a"
+              />
             </div>
-        </div>
+            <div class="col-md-6 mb-3">
+              <label class="form-label">Next Page Selector (CSS)</label>
+              <input
+                type="text"
+                class="form-control bg-dark text-white border-secondary"
+                name="next_page_selector"
+                placeholder=".pagination .next a"
+              />
+            </div>
+          </div>
+          <div class="row">
+            <div class="col-md-4 mb-3">
+              <label class="form-label">Max Pages</label>
+              <input
+                type="number"
+                class="form-control bg-dark text-white border-secondary"
+                name="max_pages"
+                value="3"
+                min="1"
+                max="20"
+              />
+            </div>
+            <div class="col-md-4 mb-3">
+              <label class="form-label">Source Type</label>
+              <select
+                class="form-select bg-dark text-white border-secondary"
+                name="source_type"
+              >
+                <option value="news_site">News Site</option>
+                <option value="ufo_report">UFO Reports</option>
+                <option value="rss_feed">RSS Feed</option>
+                <option value="image_gallery">Image Gallery</option>
+              </select>
+            </div>
+            <div class="col-md-4 mb-3">
+              <label class="form-label">Status</label>
+              <div class="form-check form-switch mt-2">
+                <input
+                  class="form-check-input"
+                  type="checkbox"
+                  name="enabled"
+                  checked
+                />
+                <label class="form-check-label">Enabled</label>
+              </div>
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer border-0">
+        <button
+          type="button"
+          class="btn btn-outline-secondary"
+          data-bs-dismiss="modal"
+        >
+          Cancel
+        </button>
+        <button type="button" class="btn btn-primary" onclick="addSource()">
+          <i class="bi bi-plus-lg"></i> Add Source
+        </button>
+      </div>
     </div>
+  </div>
 </div>
-{% endblock %}
-
-{% block extra_js %}
+{% endblock %} {% block extra_js %}
 <script>
-    async function testSource(url) {
-        const response = await fetch('/api/v1/test-url', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ url })
-        });
-        const data = await response.json();
-        alert(data.success ? 'Source test successful!' : 'Test failed: ' + data.error);
-    }
-    
-    function editSource(name) {
-        // Implement edit functionality
-        alert('Edit source: ' + name);
-    }
-    
-    function toggleSource(name) {
-        // Implement toggle functionality
-        alert('Toggle source: ' + name);
-    }
-    
-    async function scrapeSource(source) {
-        const response = await fetch('/api/v1/scrape/ufo', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ source })
-        });
-        const data = await response.json();
-        alert('Scraping started for ' + source);
-    }
-    
-    function addSource() {
-        const form = document.getElementById('add-source-form');
-        const formData = new FormData(form);
-        const data = Object.fromEntries(formData.entries());
-        data.enabled = form.querySelector('[name="enabled"]').checked;
-        data.max_pages = parseInt(data.max_pages);
-        
-        // TODO: Send to API
-        console.log('New source:', data);
-        alert('Source added (not yet saved to file)');
-    }
+  async function testSource(url) {
+    const response = await fetch("/api/v1/test-url", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url }),
+    });
+    const data = await response.json();
+    alert(
+      data.success ? "Source test successful!" : "Test failed: " + data.error
+    );
+  }
+
+  function editSource(name) {
+    // Implement edit functionality
+    alert("Edit source: " + name);
+  }
+
+  function toggleSource(name) {
+    // Implement toggle functionality
+    alert("Toggle source: " + name);
+  }
+
+  async function scrapeSource(source) {
+    const response = await fetch("/api/v1/scrape/ufo", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ source }),
+    });
+    const data = await response.json();
+    alert("Scraping started for " + source);
+  }
+
+  function addSource() {
+    const form = document.getElementById("add-source-form");
+    const formData = new FormData(form);
+    const data = Object.fromEntries(formData.entries());
+    data.enabled = form.querySelector('[name="enabled"]').checked;
+    data.max_pages = parseInt(data.max_pages);
+
+    // TODO: Send to API
+    console.log("New source:", data);
+    alert("Source added (not yet saved to file)");
+  }
+
+  // Add double-click to open source URL
+  document.querySelectorAll("table tbody tr[data-url]").forEach((row) => {
+    row.addEventListener("dblclick", (e) => {
+      if (e.target.closest("button") || e.target.closest("a")) return;
+      const url = row.dataset.url;
+      if (url) openRunMenu(url);
+    });
+  });
 </script>
 {% endblock %}

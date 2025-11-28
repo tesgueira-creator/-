@@ -754,6 +754,13 @@
         <div class="nav-section">Admin</div>
         <nav class="nav flex-column">
           <a
+            class="nav-link {% if request.endpoint == 'terminal_page' %}active{% endif %}"
+            href="/terminal"
+          >
+            <i class="bi bi-terminal-fill"></i>
+            <span>DeepShell</span>
+          </a>
+          <a
             class="nav-link {% if request.endpoint == 'admin_page' %}active{% endif %}"
             href="/admin"
           >
@@ -1023,5 +1030,90 @@
       });
     </script>
     {% block extra_js %}{% endblock %}
+    <!-- Run Menu Modal (global) -->
+    <div
+      class="modal fade"
+      id="runMenuModal"
+      tabindex="-1"
+      aria-labelledby="runMenuModalLabel"
+      aria-hidden="true"
+    >
+      <div class="modal-dialog modal-sm modal-dialog-centered">
+        <div class="modal-content">
+          <div class="modal-header">
+            <h5 class="modal-title" id="runMenuModalLabel">Run / Page Menu</h5>
+            <button
+              type="button"
+              class="btn-close"
+              data-bs-dismiss="modal"
+              aria-label="Close"
+            ></button>
+          </div>
+          <div class="modal-body">
+            <div class="mb-2">
+              <input
+                id="runMenuUrl"
+                class="form-control form-control-sm"
+                type="text"
+                readonly
+              />
+            </div>
+            <div class="d-grid gap-2">
+              <button class="btn btn-primary btn-sm" id="runMenuOpenBtn">
+                Open in new tab
+              </button>
+              <button
+                class="btn btn-outline-success btn-sm"
+                id="runMenuScrapeBtn"
+              >
+                Scrape Now
+              </button>
+              <button class="btn btn-outline-info btn-sm" id="runMenuCopyBtn">
+                Copy URL
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script>
+      function openRunMenu(url) {
+        const modalEl = document.getElementById("runMenuModal");
+        const urlInput = modalEl.querySelector("#runMenuUrl");
+        urlInput.value = url || "";
+        const bsModal = new bootstrap.Modal(modalEl);
+        bsModal.show();
+
+        const openBtn = modalEl.querySelector("#runMenuOpenBtn");
+        const scrapeBtn = modalEl.querySelector("#runMenuScrapeBtn");
+        const copyBtn = modalEl.querySelector("#runMenuCopyBtn");
+
+        openBtn.onclick = () => {
+          if (urlInput.value) window.open(urlInput.value, "_blank");
+        };
+        scrapeBtn.onclick = async () => {
+          if (!urlInput.value) return;
+          try {
+            const response = await fetch("/api/v1/scrape/url", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ url: urlInput.value }),
+            });
+            const data = await response.json();
+            if (data.success) {
+              alert("Scrape started / saved successfully.");
+            } else {
+              alert("Scrape failed: " + (data.error || "Unknown"));
+            }
+          } catch (err) {
+            alert("Failed to call scrape API: " + err.message);
+          }
+        };
+        copyBtn.onclick = () => {
+          navigator.clipboard.writeText(urlInput.value || "");
+          alert("Copied to clipboard");
+        };
+      }
+    </script>
   </body>
 </html>
