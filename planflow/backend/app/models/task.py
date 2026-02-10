@@ -1,0 +1,23 @@
+"""
+Task model for database
+"""
+from sqlalchemy import Column, Integer, String, Boolean, DateTime
+from sqlalchemy.sql import func
+from app.database.database import Base
+
+class Task(Base):
+    """
+    Task model representing a single todo item
+    """
+    __tablename__ = "tasks"
+
+    id = Column(Integer, primary_key=True, index=True)
+    title = Column(String, index=True, nullable=False)
+    description = Column(String, nullable=True)
+    completed = Column(Boolean, default=False)
+    priority = Column(String, default="medium")  # low, medium, high
+    created_at = Column(DateTime(timezone=True), server_default=func.now())
+    updated_at = Column(DateTime(timezone=True), onupdate=func.now())
+
+    def __repr__(self):
+        return f"<Task {self.id}: {self.title}>"
